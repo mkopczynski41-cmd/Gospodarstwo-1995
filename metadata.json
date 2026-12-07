@@ -1,0 +1,8 @@
+{
+  "name": "Gospodarstwo 1995",
+  "description": "Retro symulator polskiego gospodarstwa rolnego z 1995 roku w stylu pixel-art i Windows 95.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

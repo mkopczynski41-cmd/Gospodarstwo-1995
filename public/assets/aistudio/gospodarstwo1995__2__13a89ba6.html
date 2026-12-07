@@ -1,0 +1,2043 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gospodarstwo 1995</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --desk: #1f1c16;
+    --panel: #c4b896;
+    --panel-lt: #e6dcbc;
+    --panel-dk: #857a5e;
+    --panel-xdk: #4d4535;
+    --ink: #221e15;
+    --title: #7d2219;
+    --title-ink: #f1e6c4;
+    --lcd: #161a10;
+    --lcd-ink: #b9d47a;
+    --good: #e8d27a;
+    --warn: #e8a050;
+    --bad: #ff7a64;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--desk); color: var(--ink); }
+  body {
+    font-family: "Lucida Console", "Courier New", Courier, monospace;
+    font-size: 13px;
+    background-image:
+      linear-gradient(45deg, #24201a 25%, transparent 25%, transparent 75%, #24201a 75%),
+      linear-gradient(45deg, #24201a 25%, transparent 25%, transparent 75%, #24201a 75%);
+    background-size: 8px 8px;
+    background-position: 0 0, 4px 4px;
+    min-height: 100vh;
+  }
+  .window {
+    max-width: 1280px; margin: 12px auto; background: var(--panel);
+    border: 3px solid; border-color: var(--panel-lt) var(--panel-xdk) var(--panel-xdk) var(--panel-lt);
+    box-shadow: 0 0 0 2px #000, 6px 6px 0 2px #000;
+  }
+  .titlebar {
+    display: flex; justify-content: space-between; align-items: center;
+    background: var(--title); color: var(--title-ink);
+    padding: 4px 8px; font-weight: bold; letter-spacing: 2px; border-bottom: 2px solid #000;
+  }
+  .titlebar .knobs { display: flex; gap: 4px; }
+  .titlebar .knobs span {
+    width: 14px; height: 12px; background: var(--panel);
+    border: 2px solid; border-color: var(--panel-lt) var(--panel-xdk) var(--panel-xdk) var(--panel-lt);
+  }
+  .main { display: flex; gap: 8px; padding: 8px; align-items: flex-start; }
+  .screen-col { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+  .screen {
+    background: #000; padding: 4px;
+    border: 3px solid; border-color: var(--panel-xdk) var(--panel-lt) var(--panel-lt) var(--panel-xdk);
+    display: flex; justify-content: center;
+  }
+  canvas { display: block; image-rendering: pixelated; image-rendering: crisp-edges; touch-action: none; }
+  canvas#game { cursor: crosshair; }
+  .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+  .toolbar .lbl { font-weight: bold; margin-right: 2px; }
+  .toolbar .sep { width: 10px; }
+  .side { flex: 0 0 300px; display: flex; flex-direction: column; gap: 6px; }
+  .box {
+    background: var(--panel); padding: 4px 6px 6px;
+    border: 2px solid; border-color: var(--panel-dk) var(--panel-lt) var(--panel-lt) var(--panel-dk);
+  }
+  .box h3 {
+    margin: -4px -6px 5px; padding: 2px 6px; font-size: 12px;
+    background: var(--panel-dk); color: #f5ecd2; font-weight: bold;
+  }
+  .lcd {
+    background: var(--lcd); color: var(--lcd-ink); font-weight: bold;
+    padding: 3px 6px; font-size: 20px; text-align: right;
+    border: 2px solid; border-color: #000 #3a3527 #3a3527 #000;
+    text-shadow: 0 0 5px rgba(185, 212, 122, .45);
+  }
+  .lcd.neg { color: var(--bad); text-shadow: 0 0 5px rgba(255, 122, 100, .45); }
+  .row { display: flex; justify-content: space-between; gap: 6px; line-height: 1.5; }
+  .row b { font-weight: bold; text-align: right; }
+  .bar { height: 10px; background: var(--lcd); margin: 2px 0 4px; border: 1px solid #000; }
+  .bar > i { display: block; height: 100%; background: repeating-linear-gradient(90deg, #8fbf4a 0 5px, #6c9534 5px 7px); }
+  .bar.low > i { background: repeating-linear-gradient(90deg, #e0583e 0 5px, #a33a26 5px 7px); }
+  .bar.mid > i { background: repeating-linear-gradient(90deg, #e2b44a 0 5px, #a8812c 5px 7px); }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .up { color: #2f6b1f; } .down { color: #9a2a1a; }
+  .btn {
+    font-family: inherit; font-size: 12px; font-weight: bold;
+    background: var(--panel); color: var(--ink);
+    border: 2px solid; border-color: var(--panel-lt) var(--panel-xdk) var(--panel-xdk) var(--panel-lt);
+    padding: 5px 7px; cursor: pointer; text-align: left;
+  }
+  .btn:active:not(:disabled), .btn.on { border-color: var(--panel-xdk) var(--panel-lt) var(--panel-lt) var(--panel-xdk); }
+  .btn.on { background: #a99d7c; }
+  .btn:focus-visible { outline: 2px dashed var(--title); outline-offset: 1px; }
+  .btn:disabled { color: #7f7660; cursor: default; }
+  .btn.danger { background: #d9a28f; }
+  .btn .k { display: inline-block; min-width: 22px; color: var(--title); }
+  #ctxOpts { display: flex; flex-direction: column; gap: 4px; margin-top: 5px; }
+  #ctxOpts .btn { width: 100%; }
+  #ctxDesc { line-height: 1.4; min-height: 2.8em; }
+  .sysbtns { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px; }
+  .sysbtns .btn { text-align: center; }
+  #minimap { width: 100%; height: auto; cursor: pointer; border: 2px solid; border-color: #000 #3a3527 #3a3527 #000; }
+  .log {
+    margin: 0 8px 8px; height: 110px; overflow-y: auto;
+    background: var(--lcd); color: var(--lcd-ink); font-size: 12px; padding: 4px 8px;
+    border: 3px solid; border-color: var(--panel-xdk) var(--panel-lt) var(--panel-lt) var(--panel-xdk);
+  }
+  .log div { line-height: 1.45; }
+  .log .d { color: #6f7d4e; }
+  .log .good { color: var(--good); } .log .warn { color: var(--warn); } .log .bad { color: var(--bad); }
+  .help { font-size: 11px; color: #4d4535; line-height: 1.45; }
+  #touch { display: none; justify-content: space-between; align-items: center; padding: 4px 6px; gap: 10px; }
+  .dpad { display: grid; grid-template-columns: repeat(3, 52px); grid-template-rows: repeat(3, 46px); gap: 3px; }
+  .dpad button, .round {
+    font-family: inherit; font-weight: bold; font-size: 18px; color: var(--ink);
+    background: var(--panel); touch-action: none; user-select: none; -webkit-user-select: none;
+    border: 3px solid; border-color: var(--panel-lt) var(--panel-xdk) var(--panel-xdk) var(--panel-lt);
+  }
+  .dpad button:active, .round:active { border-color: var(--panel-xdk) var(--panel-lt) var(--panel-lt) var(--panel-xdk); }
+  .round { width: 96px; height: 96px; border-radius: 50%; background: #c8503c; color: #f5ecd2; font-size: 14px; }
+  .round.small { width: 64px; height: 64px; background: var(--panel); color: var(--ink); font-size: 12px; }
+  .tbtns { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  @media (pointer: coarse) { #touch { display: flex; } }
+  @media (max-width: 900px) {
+    .main { flex-direction: column; align-items: stretch; }
+    .side { flex-basis: auto; }
+  }
+</style>
+</head>
+<body>
+<div class="window">
+  <div class="titlebar">
+    <span>GOSPODARSTWO 1995</span>
+    <span class="knobs"><span></span><span></span></span>
+  </div>
+
+  <div class="main">
+    <div class="screen-col">
+      <div class="screen" id="screen">
+        <canvas id="game" width="512" height="320" aria-label="Mapa gospodarstwa"></canvas>
+      </div>
+      <div class="toolbar">
+        <span class="lbl">Czas</span>
+        <button class="btn" data-speed="0" title="Pauza [P]">❚❚ Pauza</button>
+        <button class="btn" data-speed="1">1×</button>
+        <button class="btn" data-speed="2">2×</button>
+        <button class="btn" data-speed="3">4×</button>
+        <button class="btn" data-speed="4">8×</button>
+        <span class="sep"></span>
+        <button class="btn" id="bSleep">Prześpij noc [N]</button>
+      </div>
+      <div id="touch">
+        <div class="dpad">
+          <span></span><button data-dir="up" aria-label="Jedź w górę">▲</button><span></span>
+          <button data-dir="left" aria-label="Jedź w lewo">◀</button><span></span><button data-dir="right" aria-label="Jedź w prawo">▶</button>
+          <span></span><button data-dir="down" aria-label="Jedź w dół">▼</button><span></span>
+        </div>
+        <div class="tbtns">
+          <button class="round" id="tAction">AKCJA</button>
+          <button class="round small" id="tSwitch">PRZE-<br>SIADKA</button>
+        </div>
+      </div>
+    </div>
+
+    <aside class="side">
+      <div class="box">
+        <h3>Kasa gospodarstwa</h3>
+        <div class="lcd" id="cash">0 PLN</div>
+        <div class="row" style="margin-top:4px"><span>Cel: 25 000 PLN</span><span id="goalTxt">0%</span></div>
+        <div class="bar"><i id="goalBar" style="width:0%"></i></div>
+      </div>
+
+      <div class="box">
+        <h3 id="vehName">Ciągnik</h3>
+        <div class="row"><span>Paliwo</span><b id="fuelTxt">100%</b></div>
+        <div class="bar"><i id="fuelBar" style="width:100%"></i></div>
+        <div class="row"><span>Stan techniczny</span><b id="condTxt">100%</b></div>
+        <div class="bar"><i id="condBar" style="width:100%"></i></div>
+        <div class="row"><span id="loadLbl">Przyczepa</span><b id="loadTxt">pusta</b></div>
+        <div class="row"><span>Narzędzie</span><b id="implTxt">—</b></div>
+      </div>
+
+      <div class="grid2">
+        <div class="box">
+          <h3>Stodoła</h3>
+          <div class="row"><span>Pszen.</span><b id="barnW">0</b></div>
+          <div class="row"><span>Ziemn.</span><b id="barnP">0</b></div>
+          <div class="row" style="margin-top:3px"><span>Materiał siewny</span></div>
+          <div class="row"><span>Ziarno</span><b id="seedsW">0</b></div>
+          <div class="row"><span>Sadzen.</span><b id="seedsP">0</b></div>
+        </div>
+        <div class="box">
+          <h3>Skup (PLN/kg)</h3>
+          <div class="row"><span>Pszen.</span><b id="priceW">0</b></div>
+          <div class="row"><span>Ziemn.</span><b id="priceP">0</b></div>
+          <div class="row" style="margin-top:3px"><span>Ropa</span><b id="priceF">0</b></div>
+          <div class="row"><span>Usługi SKR</span><b id="svcTxt">0</b></div>
+        </div>
+      </div>
+
+      <div class="box">
+        <h3>Mapa okolicy</h3>
+        <canvas id="minimap" aria-label="Minimapa — kliknij, aby tam pojechać"></canvas>
+      </div>
+
+      <div class="box">
+        <h3 id="ctxTitle">—</h3>
+        <div id="ctxDesc"></div>
+        <div id="ctxOpts"></div>
+      </div>
+
+      <div class="sysbtns">
+        <button class="btn" id="bSave">Zapisz</button>
+        <button class="btn" id="bLoad">Wczytaj</button>
+        <button class="btn" id="bNew">Nowa gra</button>
+      </div>
+      <div class="help">
+        WASD/strzałki – jazda · klik na mapie lub minimapie – jedź tam<br>
+        Spacja – akcja · 1–9 – opcje z panelu · T – przesiadka<br>
+        P – pauza · + / − – tempo czasu · N – sen
+      </div>
+    </aside>
+  </div>
+
+  <div class="log" id="log" aria-live="polite"></div>
+</div>
+
+<script>
+'use strict';
+
+/* =====================================================================
+   1. CONFIG — stałe balansujące rozgrywkę. Ekonomię zmieniasz tylko tutaj.
+   ===================================================================== */
+const CONFIG = {
+  TILE: 16,
+  COLS: 64, ROWS: 44,          // rozmiar mapy w kafelkach
+  VIEW_W: 512, VIEW_H: 320,    // widoczny fragment (piksele wewnętrzne)
+
+  DAY_LENGTH: 120,             // sekund na dzień przy tempie 1×
+  DAY_START_HOUR: 5, DAY_HOURS: 17,
+  TIME_SPEEDS: [0, 1, 2, 4, 8],
+  TIME_SPEED_LABELS: ['PAUZA', '1×', '2×', '4×', '8×'],
+
+  START_CASH: 1500,
+  UPKEEP_PER_DAY: 45,
+  GOAL_CASH: 25000,
+  TERRAIN_SPEED: { 0: 0.95, 1: 1.15, 2: 1.0, 3: 0.85 },
+
+  /* Pojazdy, którymi gracz jeździ. Nowy pojazd = nowy wpis + sprite. */
+  VEHICLES: {
+    tractor: { name: 'Ciągnik C-330', price: 0, speed: 54, workSpeedMul: 0.6, tankL: 100,
+               fuelDrivePerSec: 0.05, wearDrivePerSec: 0.012, capKg: 2000, capName: 'Przyczepa',
+               loadSlowdown: 0.25, hitbox: 10, repairMul: 1 },
+    combine: { name: 'Kombajn Bizon Z056', price: 6500, speed: 40, workSpeedMul: 0.75, tankL: 150,
+               fuelDrivePerSec: 0.08, wearDrivePerSec: 0.012, capKg: 3000, capName: 'Zbiornik ziarna',
+               loadSlowdown: 0.15, hitbox: 14, repairMul: 1.6 },
+  },
+
+  /* Wszystko, co podczepiasz do ciągnika w wiacie (w tym przyczepa). Koszty pracy na 1 zagon. */
+  EQUIPMENT: {
+    plow:    { name: 'Pług 3-skibowy',         short: 'pług',      price: 0,    task: 'plow',    crop: null,     fuel: 0.35, wear: 0.10, verb: 'Orka',      done: 'orka zakończona.',     fem: false },
+    seeder:  { name: 'Siewnik zbożowy',        short: 'siewnik',   price: 0,    task: 'sow',     crop: 'wheat',  fuel: 0.15, wear: 0.04, verb: 'Siew',      done: 'siew zakończony.',     fem: false },
+    trailer: { name: 'Przyczepa D-47',         short: 'przyczepa', price: 0,    task: 'collect', crop: 'potato', fuel: 0.08, wear: 0.02, verb: 'Zbieranie', done: 'ziemniaki zebrane z pola.', fem: true },
+    planter: { name: 'Sadzarka do ziemniaków', short: 'sadzarka',  price: 1500, task: 'sow',     crop: 'potato', fuel: 0.20, wear: 0.06, verb: 'Sadzenie',  done: 'sadzenie zakończone.', fem: true },
+    digger:  { name: 'Kopaczka do ziemniaków', short: 'kopaczka',  price: 2200, task: 'dig',     crop: 'potato', fuel: 0.30, wear: 0.10, verb: 'Wykopki',   done: 'wykopki zakończone — podczep przyczepę i zbierz ziemniaki.', fem: true },
+  },
+  COMBINE_WORK: { name: 'Heder zbożowy', short: 'heder', task: 'harvest', crop: 'wheat', fuel: 0.30, wear: 0.08, verb: 'Żniwa', done: 'żniwa zakończone.', fem: false },
+
+  CROPS: {
+    wheat:  { name: 'Pszenica',  gen: 'pszenicy',   seedName: 'ziarno siewne', seedPrice: 8,  growDays: 2, yieldKg: 40,  basePrice: 0.80 },
+    potato: { name: 'Ziemniaki', gen: 'ziemniaków', seedName: 'sadzeniaki',    seedPrice: 18, growDays: 3, yieldKg: 180, basePrice: 0.32 },
+  },
+  SEED_PACKS: [10, 50],
+  YIELD_VARIANCE: 0.15,
+  SPROUT_AT: 0.35,
+
+  /* Usługi SKR — dostępne od startu, droższe niż własny sprzęt. */
+  SERVICES: {
+    harvest_wheat:  { name: 'Kombajn z SKR', verb: 'żniwa',   perTile: 14, fee: 80, daysPerTile: 0.005, vehicle: 'combine' },
+    harvest_potato: { name: 'Wykopki z SKR', verb: 'wykopki', perTile: 22, fee: 80, daysPerTile: 0.006, vehicle: 'tractor' },
+    plant_potato:   { name: 'Sadzenie z SKR', verb: 'sadzenie', perTile: 10, fee: 60, daysPerTile: 0.004, vehicle: 'tractor' },
+  },
+  SERVICE_TRAVEL_DAYS: 0.05,      // dojazd ekipy
+  SERVICE_OVERFLOW_PRICE: 0.9,    // gdy stodoła pełna, SKR sprzedaje nadwyżkę za 90% ceny
+
+  FUEL_PRICE: 2.60,
+  REPAIR_PER_PCT: 7,
+  EMERGENCY: { baseFee: 300, priceMul: 2, repairTo: 60, fuelL: 15, fuelFee: 150 },
+
+  PRICE_VOLATILITY: 0.08, PRICE_REVERSION: 0.25, PRICE_MIN: 0.6, PRICE_MAX: 1.45,
+  BARN_CAP_KG: 40000,
+  WARN_FUEL_PCT: 20, WARN_COND_PCT: 25,
+  SWITCH_DIST: 32,
+  SAVE_KEY: 'gospodarstwo1995_save_v3',
+};
+
+/* Układ mapy w kafelkach. */
+const LAYOUT = {
+  fields: [
+    { name: 'Pole I',             x: 20, y: 14, w: 8,  h: 6,  price: 0, start: 'plowed' },
+    { name: 'Pole II',            x: 20, y: 22, w: 8,  h: 7,  price: 0 },
+    { name: 'Pole III',           x: 4,  y: 3,  w: 12, h: 8,  price: 0 },
+    { name: 'Działka Kowalskiego', x: 32, y: 3,  w: 12, h: 9,  price: 4000 },
+    { name: 'Pole nad stawem',    x: 32, y: 31, w: 14, h: 9,  price: 5500 },
+    { name: 'Duże pole po PGR',   x: 48, y: 14, w: 14, h: 14, price: 9000 },
+  ],
+  buildings: [
+    { id: 'barn',   sprite: 'barn',   x: 2,  y: 14, w: 6, h: 4, zone: { x: 3,  y: 18, w: 4, h: 1 }, label: 'STODOŁA' },
+    { id: 'silo',   sprite: 'silo',   x: 8,  y: 14, w: 2, h: 3, zoneRef: 'barn' },
+    { id: 'shed',   sprite: 'shed',   x: 11, y: 14, w: 5, h: 3, zone: { x: 11, y: 17, w: 5, h: 1 }, label: 'WIATA' },
+    { id: 'garage', sprite: 'garage', x: 2,  y: 21, w: 4, h: 3, zone: { x: 2,  y: 24, w: 4, h: 1 }, label: 'WARSZTAT' },
+    { id: 'fuel',   sprite: 'fuel',   x: 8,  y: 21, w: 2, h: 2, zone: { x: 8,  y: 23, w: 2, h: 1 }, label: 'CPN' },
+    { id: 'shop',   sprite: 'shop',   x: 12, y: 22, w: 4, h: 3, zone: { x: 12, y: 25, w: 4, h: 1 }, label: 'SKUP' },
+    { id: 'house',  sprite: 'house',  x: 2,  y: 26, w: 4, h: 4 },
+    { id: 'car',    sprite: 'car',    x: 8,  y: 27, w: 1, h: 1 },
+  ],
+  yard: { x: 2, y: 14, w: 15, h: 17 },
+  roads: [
+    { x: 1, y: 20, w: 46, h: 1 }, { x: 18, y: 2, w: 1, h: 40 }, { x: 30, y: 2, w: 1, h: 40 },
+    { x: 46, y: 12, w: 1, h: 19 }, { x: 18, y: 13, w: 29, h: 1 }, { x: 30, y: 29, w: 17, h: 1 },
+  ],
+  water: [ { x: 50, y: 32, w: 8, h: 7 }, { x: 52, y: 31, w: 4, h: 1 } ],
+  forests: [
+    { x: 48, y: 1, w: 15, h: 11, d: 0.55 }, { x: 1, y: 32, w: 16, h: 11, d: 0.35 }, { x: 20, y: 1, w: 9, h: 2, d: 0.5 },
+    { x: 1, y: 1, w: 16, h: 1, d: 0.6 },    { x: 20, y: 31, w: 9, h: 11, d: 0.22 }, { x: 59, y: 29, w: 4, h: 14, d: 0.45 },
+    { x: 32, y: 41, w: 26, h: 2, d: 0.4 },  { x: 33, y: 14, w: 12, h: 5, d: 0.08 },
+  ],
+  trees: [ [17, 16], [17, 28], [10, 31], [19, 11], [29, 10], [31, 22], [44, 24], [28, 33] ],
+  tractorStart: { x: 9, y: 18 },
+  combinePark: { x: 13, y: 18 },
+};
+
+/* =====================================================================
+   2. GAME_STATE — cały stan gry jako jeden obiekt JSON (save/load).
+   ===================================================================== */
+const TS = CONFIG.TILE, COLS = CONFIG.COLS, ROWS = CONFIG.ROWS;
+const MAP_W = COLS * TS, MAP_H = ROWS * TS;
+const CROPS = CONFIG.CROPS, EQUIP = CONFIG.EQUIPMENT, VEH = CONFIG.VEHICLES;
+const ST = { FALLOW: 0, PLOWED: 1, SOWN: 2, GROWING: 3, READY: 4, DUG: 5 };
+const ST_NAMES = ['ugór', 'zaorane', 'zasiane', 'rośnie', 'gotowe do zbioru', 'wykopane ziemniaki'];
+
+let GAME_STATE = null;
+
+function makeVehicle(id, owned, tile, implement) {
+  return { owned, x: (tile.x + 0.5) * TS, y: (tile.y + 0.5) * TS, dir: 'down',
+           fuel: VEH[id].tankL, cond: 100, broken: false, toolDown: false,
+           implement: implement || null, load: { crop: null, kg: 0 } };
+}
+
+function createNewState() {
+  const prices = {}, prevPrices = {};
+  for (const k in CROPS) {
+    prices[k] = round2(CROPS[k].basePrice * (0.95 + Math.random() * 0.1));
+    prevPrices[k] = prices[k];
+  }
+  return {
+    version: 3,
+    day: 1, dayTime: 0.02,
+    cash: CONFIG.START_CASH,
+    active: 'tractor',
+    vehicles: {
+      tractor: makeVehicle('tractor', true, LAYOUT.tractorStart, 'seeder'),
+      combine: makeVehicle('combine', false, LAYOUT.combinePark, null),
+    },
+    equipment: { plow: true, seeder: true, trailer: true, planter: false, digger: false },
+    seeds: { wheat: 50, potato: 0 },
+    barn: { wheat: 0, potato: 0 },
+    prices, prevPrices,
+    fields: LAYOUT.fields.map(f => ({
+      owned: f.price === 0,
+      tiles: Array.from({ length: f.w * f.h }, () => ({ s: f.start === 'plowed' ? ST.PLOWED : ST.FALLOW, c: null, g: 0 })),
+    })),
+    services: [],   // aktywne zlecenia SKR
+    stats: { earned: 0, harvestedKg: 0 },
+    flags: { warn: {}, goals: {} },
+    log: [],
+  };
+}
+
+/* Stan runtime — nie trafia do zapisu. */
+const RT = {
+  keys: new Set(), touchDir: null, target: null, stuckT: 0, moving: false,
+  animT: 0, smokeT: 0, zone: null, lastWorkKey: -1, sessionKg: 0, sessionTiles: 0,
+  particles: [], popups: [], fade: 0, fadeText: '',
+  hudT: 0, miniT: 0, ctxSig: '', logDirty: true, throttle: {},
+  timeIdx: 1, cam: { x: 0, y: 0 }, camInit: false,
+};
+function resetRuntime() {
+  RT.target = null; RT.particles = []; RT.popups = []; RT.lastWorkKey = -1;
+  RT.sessionKg = 0; RT.sessionTiles = 0; RT.ctxSig = ''; RT.logDirty = true; RT.camInit = false;
+}
+
+/* ---------- mapa statyczna (z LAYOUT, nie zapisywana) ---------- */
+const TILE = { GRASS: 0, ROAD: 1, YARD: 2, FIELD: 3, BUILD: 4, TREE: 5, WATER: 6 };
+
+function buildMap() {
+  const n = COLS * ROWS;
+  const m = { tile: new Uint8Array(n), field: new Int16Array(n).fill(-1), fieldIdx: new Int16Array(n).fill(-1),
+              zone: new Array(n).fill(null), building: new Array(n).fill(null) };
+  const inb = (x, y) => x >= 0 && y >= 0 && x < COLS && y < ROWS;
+  const set = (x, y, t) => { if (inb(x, y)) m.tile[y * COLS + x] = t; };
+  const fillRect = (r, t) => { for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) set(x, y, t); };
+
+  fillRect(LAYOUT.yard, TILE.YARD);
+  LAYOUT.roads.forEach(r => fillRect(r, TILE.ROAD));
+  LAYOUT.water.forEach(r => fillRect(r, TILE.WATER));
+  LAYOUT.fields.forEach((f, fi) => {
+    for (let y = f.y; y < f.y + f.h; y++) for (let x = f.x; x < f.x + f.w; x++) {
+      const i = y * COLS + x;
+      m.tile[i] = TILE.FIELD; m.field[i] = fi; m.fieldIdx[i] = (y - f.y) * f.w + (x - f.x);
+    }
+  });
+  LAYOUT.buildings.forEach(b => {
+    for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) { set(x, y, TILE.BUILD); m.building[y * COLS + x] = b; }
+    if (b.zone) for (let y = b.zone.y; y < b.zone.y + b.zone.h; y++)
+      for (let x = b.zone.x; x < b.zone.x + b.zone.w; x++) m.zone[y * COLS + x] = b.id;
+  });
+  for (let x = 0; x < COLS; x++) { set(x, 0, TILE.TREE); set(x, ROWS - 1, TILE.TREE); }
+  for (let y = 0; y < ROWS; y++) { set(0, y, TILE.TREE); set(COLS - 1, y, TILE.TREE); }
+  LAYOUT.forests.forEach(f => {
+    for (let y = f.y; y < f.y + f.h; y++) for (let x = f.x; x < f.x + f.w; x++)
+      if (inb(x, y) && m.tile[y * COLS + x] === TILE.GRASS && hash(x, y, 77) < f.d) set(x, y, TILE.TREE);
+  });
+  LAYOUT.trees.forEach(([x, y]) => { if (inb(x, y) && m.tile[y * COLS + x] === TILE.GRASS) set(x, y, TILE.TREE); });
+  return m;
+}
+
+/* ---------- narzędzia ---------- */
+function round2(v) { return Math.round(v * 100) / 100; }
+function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+function hash(x, y, s) {
+  let h = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(s | 0, 982451653);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+function fmtMoney(v) { return v.toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' PLN'; }
+function fmtKg(v) { return Math.round(v).toLocaleString('pl-PL') + ' kg'; }
+function fmtPrice(v) { return v.toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+function zag(n) { return n === 1 ? 'zagon' : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14)) ? 'zagony' : 'zagonów'; }
+
+const MAP = buildMap();
+
+/* =====================================================================
+   3. SPRITES / RENDER_ASSETS — proceduralny pixel-art.
+      Każda funkcja rysuje jeden obiekt; żeby przejść na PNG,
+      podmień ciało funkcji na ctx.drawImage(atlas, ...).
+   ===================================================================== */
+const PAL = {
+  grass: ['#55662c', '#4d5d27', '#5f7133', '#4a5a25'], grassHi: '#70833f', grassDk: '#3c4a1b',
+  flowerY: '#d8c24a', flowerW: '#e8e2c8',
+  road: ['#9a8460', '#917b57', '#a08a64'], roadRut: '#7a6646', pebble: '#b9a684',
+  yard: ['#857a63', '#7c725c', '#8a7f67'], gravel: '#a39a85', gravelDk: '#665d4b',
+  water: '#3b5d78', waterDk: '#2e4a61', waterHi: '#6d93ad', reed: '#6b7a34',
+  fallow: ['#8a8243', '#82793e', '#90884a'], stubble: '#b9a95a', weed: '#5e6a2c',
+  soil: '#5a3d27', soilDk: '#432c1b', soilHi: '#74533a', seed: '#cdb98a',
+  wheatG: '#86a03d', wheatGd: '#62792b', wheatR: '#d2ad48', wheatRd: '#9c7c2a', wheatRh: '#ecd27a',
+  potG: '#467536', potGd: '#2c4e20', potR: '#8f8a3e', potRd: '#6b6530', potato: '#c9a76a',
+  treeDk: '#26381a', tree: '#36502a', treeHi: '#557535', trunk: '#4a3423', apple: '#b8352a',
+  barn: '#8b3a2a', barnDk: '#64281c', wood: '#b08a55', woodDk: '#7d6038',
+  roof: '#9b9a8e', roofDk: '#7b7a70', roofHi: '#b6b5a8', moss: '#6d7a3a',
+  concrete: '#a7a294', concreteDk: '#7e7a6e', concreteHi: '#c4bfb0',
+  brick: '#9b4b33', mortar: '#b9a58c',
+  metal: '#6f7b80', metalDk: '#4e575b', metalHi: '#93a0a5',
+  tar: '#3d3a36', tarHi: '#56524b',
+  red: '#b8352a', redDk: '#7d2219', redHi: '#d6553f',
+  blue: '#3d5a80', blueDk: '#2a3f5c', blueHi: '#5b7ca4',
+  green: '#4f6b3a', greenDk: '#36492a', greenHi: '#6b8a4c',
+  ochre: '#c99a3a', cream: '#e3d8b4', black: '#1c1a16', glass: '#2f4255', glassHi: '#4f6a85', white: '#ece6d2',
+  paper: '#e8e0c4', roofTile: '#9a4a2c', roofTileDk: '#7a3820', roofTileHi: '#b65c37',
+  plaster: '#b8b0a0', plasterDk: '#958d7e', reel: '#d8b84a', reelDk: '#8a6f2a',
+  shadow: 'rgba(0,0,0,0.28)',
+};
+
+function R(c, x, y, w, h, col) { c.fillStyle = col; c.fillRect(x | 0, y | 0, w | 0, h | 0); }
+
+/* ---------- bitmapowa czcionka 3x5 ---------- */
+const FONT = {
+  'A':'010101111101101','B':'110101110101110','C':'011100100100011','D':'110101101101110',
+  'E':'111100110100111','F':'111100110100100','G':'011100101101011','H':'101101111101101',
+  'I':'111010010010111','J':'001001001101010','K':'101101110101101','L':'100100100100111',
+  'M':'101111111101101','N':'110101101101101','O':'010101101101010','P':'110101110100100',
+  'Q':'010101101110011','R':'110101110101101','S':'011100010001110','T':'111010010010010',
+  'U':'101101101101111','V':'101101101101010','W':'101101111111101','X':'101101010101101',
+  'Y':'101101010010010','Z':'111001010100111','Ł':'100110100100111',
+  '0':'111101101101111','1':'010110010010111','2':'110001010100111','3':'110001010001110',
+  '4':'101101111001001','5':'111100110001110','6':'011100111101111','7':'111001010010010',
+  '8':'111101111101111','9':'111101111001110',
+  '+':'000010111010000','-':'000000111000000','%':'101001010100101',':':'000010000010000',
+  '.':'000000000000010',',':'000000000010100','/':'001001010100100','!':'010010010000010',
+  '?':'110001010000010','(':'010100100100010',')':'010001001001010',' ':'000000000000000',
+  '×':'000101010101000',
+};
+const ACCENT = { 'Ą':['A','tail'],'Ć':['C','acute'],'Ę':['E','tail'],'Ń':['N','acute'],'Ó':['O','acute'],'Ś':['S','acute'],'Ź':['Z','acute'],'Ż':['Z','dot'] };
+function textWidth(s) { return String(s).length * 4 - 1; }
+function drawText(c, str, x, y, col, shadow) {
+  str = String(str).toUpperCase();
+  if (shadow) drawText(c, str, x + 1, y + 1, shadow, null);
+  c.fillStyle = col;
+  let cx = x | 0; y = y | 0;
+  for (const ch of str) {
+    let g = FONT[ch], acc = null;
+    if (!g && ACCENT[ch]) { g = FONT[ACCENT[ch][0]]; acc = ACCENT[ch][1]; }
+    if (!g) g = FONT['?'];
+    for (let i = 0; i < 15; i++) if (g.charCodeAt(i) === 49) c.fillRect(cx + (i % 3), y + ((i / 3) | 0), 1, 1);
+    if (acc === 'acute') c.fillRect(cx + 2, y - 1, 1, 1);
+    else if (acc === 'dot') c.fillRect(cx + 1, y - 1, 1, 1);
+    else if (acc === 'tail') c.fillRect(cx + 2, y + 5, 1, 1);
+    cx += 4;
+  }
+}
+function drawPlate(c, str, cx, y, ink) {
+  const w = textWidth(str) + 4, x = Math.round(cx - w / 2);
+  R(c, x - 1, y - 2, w + 2, 10, PAL.black);
+  R(c, x, y - 1, w, 8, '#2b2a22');
+  drawText(c, str, x + 2, y + 1, ink || PAL.cream, null);
+}
+
+const SPRITES = {
+  /* ----- teren ----- */
+  grass(c, px, py, tx, ty) {
+    R(c, px, py, TS, TS, PAL.grass[(hash(tx, ty, 1) * 4) | 0]);
+    for (let i = 0; i < 7; i++) {
+      const h = hash(tx, ty, 10 + i);
+      R(c, px + ((h * 16) | 0), py + ((hash(tx, ty, 30 + i) * 15) | 0), 1, h > 0.5 ? 2 : 1, h > 0.5 ? PAL.grassHi : PAL.grassDk);
+    }
+    if (hash(tx, ty, 5) > 0.86)
+      R(c, px + ((hash(tx, ty, 6) * 14) | 0) + 1, py + ((hash(tx, ty, 7) * 14) | 0) + 1, 1, 1, hash(tx, ty, 8) > 0.5 ? PAL.flowerY : PAL.flowerW);
+  },
+  road(c, px, py, tx, ty, horiz, vert) {
+    R(c, px, py, TS, TS, PAL.road[(hash(tx, ty, 2) * 3) | 0]);
+    if (horiz && !vert) { R(c, px, py + 4, TS, 2, PAL.roadRut); R(c, px, py + 10, TS, 2, PAL.roadRut); R(c, px, py + 7, TS, 2, PAL.grassDk); R(c, px + 3, py + 7, 3, 1, PAL.grassHi); }
+    else if (vert && !horiz) { R(c, px + 4, py, 2, TS, PAL.roadRut); R(c, px + 10, py, 2, TS, PAL.roadRut); R(c, px + 7, py, 2, TS, PAL.grassDk); R(c, px + 7, py + 9, 1, 3, PAL.grassHi); }
+    for (let i = 0; i < 4; i++) R(c, px + ((hash(tx, ty, 40 + i) * 15) | 0), py + ((hash(tx, ty, 50 + i) * 15) | 0), 1, 1, PAL.pebble);
+  },
+  yard(c, px, py, tx, ty) {
+    R(c, px, py, TS, TS, PAL.yard[(hash(tx, ty, 3) * 3) | 0]);
+    for (let i = 0; i < 8; i++) {
+      const h = hash(tx, ty, 60 + i);
+      R(c, px + ((h * 15) | 0), py + ((hash(tx, ty, 70 + i) * 15) | 0), h > 0.6 ? 2 : 1, 1, h > 0.4 ? PAL.gravel : PAL.gravelDk);
+    }
+  },
+  water(c, px, py, tx, ty, edges) {
+    R(c, px, py, TS, TS, PAL.water);
+    for (let i = 0; i < 3; i++) {
+      const x = (hash(tx, ty, 140 + i) * 11) | 0, y = (hash(tx, ty, 150 + i) * 15) | 0;
+      R(c, px + x, py + y, 4, 1, i ? PAL.waterHi : PAL.waterDk);
+    }
+    if (edges.top) { R(c, px, py, TS, 2, PAL.waterDk); for (let x = 1; x < TS; x += 4) R(c, px + x, py - 2, 1, 3, PAL.reed); }
+    if (edges.left) R(c, px, py, 2, TS, PAL.waterDk);
+    if (edges.right) R(c, px + TS - 2, py, 2, TS, PAL.waterDk);
+    if (edges.bottom) R(c, px, py + TS - 1, TS, 1, PAL.soilHi);
+  },
+  tree(c, px, py, tx, ty) {
+    const v = hash(tx, ty, 9), ox = ((hash(tx, ty, 11) * 3) | 0) - 1;
+    px += ox;
+    R(c, px + 2, py + 12, 15, 4, PAL.shadow);
+    R(c, px + 7, py + 10, 3, 5, PAL.trunk);
+    [[4, -2, 8, 1], [2, -1, 12, 2], [1, 1, 14, 6], [2, 7, 12, 3], [4, 10, 8, 1]].forEach(p => R(c, px + p[0], py + p[1], p[2], p[3], PAL.tree));
+    R(c, px + 9, py + 4, 6, 5, PAL.treeDk); R(c, px + 5, py + 8, 9, 2, PAL.treeDk);
+    R(c, px + 3, py, 4, 2, PAL.treeHi); R(c, px + 2, py + 2, 3, 3, PAL.treeHi); R(c, px + 6, py - 1, 3, 1, PAL.treeHi);
+    if (v > 0.85) { R(c, px + 4, py + 3, 1, 1, PAL.apple); R(c, px + 10, py + 2, 1, 1, PAL.apple); R(c, px + 7, py + 7, 1, 1, PAL.apple); R(c, px + 12, py + 6, 1, 1, PAL.apple); }
+  },
+
+  /* ----- zagony ----- */
+  plowedBase(c, px, py, tx, ty) {
+    R(c, px, py, TS, TS, PAL.soil);
+    for (let y = 0; y < TS; y += 4) { R(c, px, py + y, TS, 1, PAL.soilDk); R(c, px, py + y + 2, TS, 1, PAL.soilHi); }
+    for (let i = 0; i < 3; i++) R(c, px + ((hash(tx, ty, 80 + i) * 15) | 0), py + ((hash(tx, ty, 90 + i) * 15) | 0), 2, 1, PAL.soilDk);
+  },
+  fieldTile(c, px, py, tx, ty, t) {
+    switch (t.s) {
+      case ST.FALLOW: {
+        R(c, px, py, TS, TS, PAL.fallow[(hash(tx, ty, 4) * 3) | 0]);
+        for (let i = 0; i < 9; i++) R(c, px + ((hash(tx, ty, 100 + i) * 15) | 0), py + ((hash(tx, ty, 110 + i) * 14) | 0), 1, 2, PAL.stubble);
+        for (let i = 0; i < 3; i++) R(c, px + ((hash(tx, ty, 120 + i) * 14) | 0), py + ((hash(tx, ty, 130 + i) * 14) | 0), 2, 2, PAL.weed);
+        break;
+      }
+      case ST.PLOWED: this.plowedBase(c, px, py, tx, ty); break;
+      case ST.SOWN: {
+        this.plowedBase(c, px, py, tx, ty);
+        const col = t.c === 'potato' ? PAL.potato : PAL.seed;
+        for (let y = 1; y < TS; y += 4) for (let x = (y % 8 === 1 ? 1 : 3); x < TS; x += 4) R(c, px + x, py + y, 1, 1, col);
+        break;
+      }
+      case ST.GROWING: {
+        this.plowedBase(c, px, py, tx, ty);
+        if (t.c === 'wheat') {
+          const h = 2 + Math.floor(t.g * 5);
+          for (let row = 3; row < TS; row += 4) for (let x = 0; x < TS; x += 2) {
+            const top = Math.max(0, row - h + 1);
+            R(c, px + x, py + top, 1, row - top + 1, (x % 4) ? PAL.wheatG : PAL.wheatGd);
+          }
+        } else {
+          const s = 1 + Math.floor(t.g * 4);
+          [[4, 4], [12, 4], [4, 12], [12, 12]].forEach(([cx, cy]) => {
+            R(c, px + cx - (s >> 1) - 1, py + cy - (s >> 1) - 1, s + 2, s + 2, PAL.potG);
+            R(c, px + cx - 1, py + cy, 2, 1, PAL.potGd);
+          });
+        }
+        break;
+      }
+      case ST.DUG: {
+        this.plowedBase(c, px, py, tx, ty);
+        for (let i = 0; i < 9; i++) {
+          const x = (hash(tx, ty, 160 + i) * 13) | 0, y = (hash(tx, ty, 170 + i) * 13) | 0;
+          R(c, px + x + 1, py + y + 1, 2, 2, PAL.potato); R(c, px + x + 1, py + y + 2, 2, 1, '#a3814a');
+        }
+        for (let i = 0; i < 3; i++) R(c, px + ((hash(tx, ty, 180 + i) * 13) | 0), py + ((hash(tx, ty, 190 + i) * 13) | 0), 3, 1, PAL.potRd);
+        break;
+      }
+      case ST.READY: {
+        if (t.c === 'wheat') {
+          R(c, px, py, TS, TS, PAL.wheatRd);
+          for (let y = 0; y < TS; y += 3) for (let x = (y % 2); x < TS; x += 2) {
+            R(c, px + x, py + y, 1, 2, PAL.wheatR);
+            if (hash(tx * 16 + x, ty * 16 + y, 7) > 0.55) R(c, px + x, py + y, 1, 1, PAL.wheatRh);
+          }
+        } else {
+          this.plowedBase(c, px, py, tx, ty);
+          [[4, 4], [12, 4], [4, 12], [12, 12]].forEach(([cx, cy], i) => {
+            R(c, px + cx - 3, py + cy - 3, 7, 6, PAL.potR);
+            R(c, px + cx - 2, py + cy - 1, 4, 2, PAL.potRd);
+            R(c, px + cx + (i % 2 ? -4 : 3), py + cy + 2, 2, 2, PAL.potato);
+          });
+        }
+        break;
+      }
+    }
+  },
+
+  /* ----- budynki (rzut ukośny) ----- */
+  eternitRoof(c, x, y, w, h) {
+    R(c, x, y, w, h, PAL.roof);
+    for (let i = 0; i < w; i += 3) { R(c, x + i, y, 1, h, PAL.roofDk); R(c, x + i + 1, y, 1, h, PAL.roofHi); }
+  },
+  barn(c, x, y, w, h) {
+    R(c, x + 4, y + 4, w, h, PAL.shadow);
+    const roofH = 36;
+    this.eternitRoof(c, x, y, w, roofH);
+    R(c, x, y + 17, w, 2, PAL.roofDk); R(c, x, y + 19, w, 17, 'rgba(0,0,0,0.12)');
+    [[8, 4], [9, 5], [62, 24], [63, 25], [64, 24], [30, 9], [80, 12]].forEach(([a, b]) => R(c, x + a, y + b, 2, 1, PAL.moss));
+    R(c, x - 1, y + roofH, w + 2, 2, PAL.black);
+    const wy = y + roofH + 2, wh = h - roofH - 2;
+    R(c, x, wy, w, wh, PAL.barn);
+    for (let i = 2; i < w; i += 4) R(c, x + i, wy, 1, wh, PAL.barnDk);
+    const dw = 32, dx = x + w / 2 - dw / 2, dy = wy + 2, dh = wh - 2;
+    R(c, dx - 1, dy - 1, dw + 2, dh + 1, PAL.black);
+    R(c, dx, dy, dw, dh, PAL.woodDk);
+    R(c, dx + 15, dy, 2, dh, PAL.black);
+    for (let k = 0; k < dh; k++) {
+      const t = Math.round(k * 14 / (dh - 1));
+      R(c, dx + t, dy + k, 1, 1, PAL.wood); R(c, dx + 14 - t, dy + k, 1, 1, PAL.wood);
+      R(c, dx + 17 + t, dy + k, 1, 1, PAL.wood); R(c, dx + 31 - t, dy + k, 1, 1, PAL.wood);
+    }
+    R(c, x + 6, wy + 6, 8, 6, PAL.black); R(c, x + 7, wy + 7, 6, 4, PAL.glass);
+    R(c, x + w - 14, wy + 6, 8, 6, PAL.black); R(c, x + w - 13, wy + 7, 6, 4, PAL.glass);
+  },
+  silo(c, x, y, w, h) {
+    R(c, x + 6, y + 6, w - 4, h - 4, PAL.shadow);
+    const shades = [PAL.concreteDk, PAL.concrete, PAL.concreteHi, PAL.concreteHi, PAL.concrete, PAL.concreteDk];
+    for (let i = 0; i < w - 4; i++) R(c, x + 2 + i, y + 8, 1, h - 10, shades[Math.min(5, Math.floor(i / (w - 4) * 6))]);
+    for (let b = y + 14; b < y + h - 4; b += 8) R(c, x + 2, b, w - 4, 1, PAL.concreteDk);
+    R(c, x + 5, y + 2, w - 10, 2, PAL.roofHi); R(c, x + 3, y + 4, w - 6, 4, PAL.roof); R(c, x + 3, y + 7, w - 6, 1, PAL.roofDk);
+    R(c, x + 14, y, 4, 2, PAL.metal);
+    R(c, x + 22, y + 9, 1, h - 13, PAL.metalDk); R(c, x + 25, y + 9, 1, h - 13, PAL.metalDk);
+    for (let r = y + 11; r < y + h - 4; r += 3) R(c, x + 22, r, 4, 1, PAL.metalDk);
+    R(c, x + 8, y + 18, 1, 9, '#8a6a4a'); R(c, x + 9, y + 22, 1, 7, '#8a6a4a');
+    R(c, x + 2, y + h - 3, w - 4, 1, PAL.black);
+  },
+  shed(c, x, y, w, h) { // wiata na maszyny — otwarta z przodu
+    R(c, x + 4, y + 4, w, h, PAL.shadow);
+    const roofH = 24;
+    this.eternitRoof(c, x, y, w, roofH);
+    R(c, x, y + 8, w, 1, PAL.roofDk); R(c, x + 30, y + 14, 2, 1, PAL.moss); R(c, x + 60, y + 4, 2, 1, PAL.moss);
+    R(c, x - 1, y + roofH, w + 2, 2, PAL.black);
+    const wy = y + roofH + 2, wh = h - roofH - 2;
+    R(c, x, wy, w, wh, '#2b271f');
+    R(c, x, wy, w, 2, '#1c1a16');
+    for (let i = 4; i < w - 4; i += 7) R(c, x + i, y + h - 2, 3, 1, '#3a352b'); // słoma na klepisku
+    [0, 25, 51, w - 3].forEach(px => R(c, x + px, wy, 3, wh, PAL.woodDk));
+  },
+  garage(c, x, y, w, h) {
+    R(c, x + 4, y + 4, w, h, PAL.shadow);
+    R(c, x, y, w, 20, PAL.tar);
+    for (let i = 0; i < 26; i++) R(c, x + ((hash(i, 3, 5) * (w - 1)) | 0), y + ((hash(i, 4, 5) * 19) | 0), 1, 1, PAL.tarHi);
+    R(c, x, y + 20, w, 2, PAL.concreteDk);
+    const wy = y + 22, wh = h - 22;
+    R(c, x, wy, w, wh, PAL.brick);
+    for (let r = 0; r * 3 < wh; r++) {
+      R(c, x, wy + r * 3, w, 1, PAL.mortar);
+      for (let cx = (r % 2) * 4; cx < w; cx += 8) R(c, x + cx, wy + r * 3, 1, 3, PAL.mortar);
+    }
+    R(c, x + 7, wy + 3, 38, wh - 3, PAL.black);
+    R(c, x + 8, wy + 4, 36, wh - 4, PAL.metal);
+    for (let k = wy + 5; k < y + h; k += 2) R(c, x + 8, k, 36, 1, PAL.metalDk);
+    R(c, x + 8, wy + 4, 36, 1, PAL.metalHi);
+    R(c, x + 49, wy + 5, 11, 9, PAL.black); R(c, x + 50, wy + 6, 9, 7, PAL.glass); R(c, x + 50, wy + 6, 3, 2, PAL.glassHi); R(c, x + 54, wy + 6, 1, 7, PAL.black);
+  },
+  fuel(c, x, y, w, h) {
+    R(c, x, y + 3, w, h - 3, PAL.concrete);
+    R(c, x, y + h - 2, w, 2, PAL.concreteDk);
+    R(c, x + 8, y + 23, 12, 5, 'rgba(20,20,20,0.35)');
+    R(c, x + 3, y + 7, 10, 14, PAL.shadow);
+    R(c, x + 2, y + 6, 10, 14, PAL.blue);
+    R(c, x + 9, y + 6, 3, 14, PAL.blueDk); R(c, x + 3, y + 6, 2, 14, PAL.blueHi);
+    R(c, x + 2, y + 10, 10, 1, PAL.blueDk); R(c, x + 2, y + 15, 10, 1, PAL.blueDk);
+    R(c, x + 3, y + 5, 8, 2, PAL.blueHi); R(c, x + 8, y + 5, 2, 1, PAL.black);
+    R(c, x + 18, y + 3, 11, 20, PAL.black);
+    R(c, x + 19, y + 4, 9, 18, PAL.red); R(c, x + 26, y + 4, 2, 18, PAL.redDk); R(c, x + 19, y + 4, 9, 1, PAL.redHi);
+    R(c, x + 20, y + 7, 6, 4, PAL.cream); R(c, x + 21, y + 8, 4, 1, PAL.black);
+    R(c, x + 29, y + 9, 1, 10, PAL.black); R(c, x + 28, y + 18, 2, 3, PAL.metalDk);
+  },
+  shop(c, x, y, w, h) {
+    R(c, x + 4, y + 4, w, h, PAL.shadow);
+    R(c, x, y, w, 16, PAL.green);
+    for (let i = 0; i < w; i += 3) R(c, x + i, y, 1, 16, PAL.greenDk);
+    R(c, x - 1, y + 16, w + 2, 2, PAL.black);
+    const wy = y + 18, wh = h - 18;
+    R(c, x, wy, w, wh, PAL.wood);
+    for (let i = 3; i < w; i += 5) R(c, x + i, wy, 1, wh, PAL.woodDk);
+    R(c, x + 4, wy + 4, 24, 13, PAL.black); R(c, x + 5, wy + 5, 22, 11, PAL.glass); R(c, x + 5, wy + 5, 6, 3, PAL.glassHi);
+    R(c, x + 3, wy + 17, 26, 3, PAL.woodDk);
+    R(c, x + 33, wy + 2, 28, 22, PAL.black); R(c, x + 34, wy + 3, 26, 20, '#6b4f2e');
+    R(c, x + 36, wy + 5, 7, 7, PAL.paper); R(c, x + 37, wy + 7, 5, 1, PAL.black); R(c, x + 37, wy + 9, 4, 1, PAL.black);
+    R(c, x + 45, wy + 4, 6, 9, '#e8d27a'); R(c, x + 46, wy + 6, 4, 1, PAL.red);
+    R(c, x + 53, wy + 5, 6, 6, PAL.paper); R(c, x + 54, wy + 7, 4, 1, PAL.blue);
+    R(c, x + 37, wy + 14, 9, 7, PAL.paper); R(c, x + 38, wy + 16, 7, 1, PAL.black); R(c, x + 38, wy + 18, 5, 1, PAL.black);
+    R(c, x + 48, wy + 15, 9, 6, '#d9a28f');
+  },
+  house(c, x, y, w, h) {
+    R(c, x + 4, y + 4, w, h, PAL.shadow);
+    const rh = 40;
+    for (let py = 0; py < rh; py++) for (let px = 0; px < w; px += 2) {
+      let col;
+      if (py < 20 && px >= py && px < w - py) col = PAL.roofTileHi;
+      else if (py >= 20 && px >= rh - 1 - py && px < w - (rh - 1 - py)) col = PAL.roofTileDk;
+      else col = PAL.roofTile;
+      if (py % 4 === 0) col = PAL.roofTileDk;
+      R(c, x + px, y + py, 2, 1, col);
+    }
+    R(c, x + 20, y + 19, 24, 2, PAL.roofTileDk);
+    R(c, x + 44, y + 6, 6, 9, PAL.brick); R(c, x + 44, y + 6, 6, 2, PAL.black);
+    R(c, x - 1, y + rh, w + 2, 2, PAL.black);
+    const wy = y + rh + 2, wh = h - rh - 2;
+    R(c, x, wy, w, wh, PAL.plaster); R(c, x, wy + wh - 4, w, 4, PAL.plasterDk);
+    [6, 44].forEach(wx => { R(c, x + wx, wy + 4, 13, 11, PAL.cream); R(c, x + wx + 1, wy + 5, 11, 9, PAL.glass); R(c, x + wx + 6, wy + 5, 1, 9, PAL.cream); R(c, x + wx + 1, wy + 5, 3, 2, PAL.glassHi); });
+    R(c, x + 26, wy + 5, 11, wh - 5, '#5a3a22'); R(c, x + 34, wy + 12, 1, 2, PAL.ochre);
+  },
+  car(c, x, y) { // żółty maluch
+    R(c, x + 4, y + 2, 10, 15, PAL.shadow);
+    R(c, x + 3, y + 1, 10, 14, PAL.ochre);
+    R(c, x + 4, y + 4, 8, 2, PAL.glass); R(c, x + 4, y + 6, 8, 5, '#d8b25a'); R(c, x + 4, y + 11, 8, 1, PAL.glass);
+    R(c, x + 2, y + 3, 1, 3, PAL.black); R(c, x + 13, y + 3, 1, 3, PAL.black); R(c, x + 2, y + 10, 1, 3, PAL.black); R(c, x + 13, y + 10, 1, 3, PAL.black);
+    R(c, x + 4, y + 1, 2, 1, PAL.cream); R(c, x + 10, y + 1, 2, 1, PAL.cream);
+  },
+
+  /* ----- maszyny ----- */
+  // Ciągnik patrzący w górę (14x16); inne kierunki = obrót siatki.
+  TRACTOR_GRID: [
+    '....YRRRRY....', '..KK.rhhR.KK..', '..KK.RhRR.KK..', '..KK.RRRRSKK..',
+    '..KK.RRRRSKK..', '..KK.rRRr.KK..', '.....rRRr.....', 'KKKKdWWWWdKKKK',
+    'KKKKgWWWWgKKKK', 'KKKKgWWWWgKKKK', 'KKKKgGGGGgKKKK', 'KKKKgGGGGgKKKK',
+    'KKKKdRRRRdKKKK', 'KKKK.dddd.KKKK', '.....dggd.....', '......dd......',
+  ],
+  tractorPal(main, dark, hi) {
+    return { R: main, r: dark, h: hi, K: PAL.black, k: '#4a4740', W: PAL.white, G: PAL.glass, g: PAL.metal, d: PAL.metalDk, Y: '#f0dc8a', S: '#2a2824' };
+  },
+  // Kombajn patrzący w górę (20x26), rysowany komendami; inne kierunki = obrót płótna.
+  combineUp(c, f, body, bodyDk, bodyHi) {
+    R(c, 0, 0, 20, 5, PAL.black);
+    R(c, 1, 1, 18, 3, PAL.reel);
+    for (let i = 1 + f; i < 19; i += 3) R(c, i, 1, 1, 3, PAL.reelDk);
+    R(c, 0, 0, 1, 5, PAL.metal); R(c, 19, 0, 1, 5, PAL.metal);
+    R(c, 7, 5, 6, 3, bodyDk);
+    R(c, 0, 8, 3, 7, PAL.black); R(c, 17, 8, 3, 7, PAL.black);
+    for (let y = 8 + f; y < 15; y += 2) { R(c, 1, y, 1, 1, '#4a4740'); R(c, 18, y, 1, 1, '#4a4740'); }
+    R(c, 1, 19, 2, 4, PAL.black); R(c, 17, 19, 2, 4, PAL.black);
+    R(c, 3, 7, 14, 17, body); R(c, 3, 7, 2, 17, bodyDk); R(c, 15, 7, 2, 17, bodyDk); R(c, 5, 7, 10, 1, bodyHi);
+    R(c, 6, 8, 8, 6, PAL.white); R(c, 7, 9, 6, 3, PAL.glass); R(c, 7, 9, 2, 1, PAL.glassHi);
+    R(c, 5, 15, 10, 6, bodyDk); R(c, 6, 16, 8, 4, bodyHi); R(c, 8, 17, 4, 2, PAL.black);
+    R(c, 17, 15, 3, 1, PAL.metalDk);
+    R(c, 5, 21, 10, 3, PAL.metalDk); for (let i = 6; i < 14; i += 2) R(c, i, 22, 1, 1, PAL.metal);
+    R(c, 6, 24, 8, 2, PAL.black);
+    R(c, 13, 9, 1, 2, PAL.black);
+  },
+  frames: {}, // wypełniane w buildVehicleSprites(): frames[set][dir][frame]
+
+  trailer(c, cx, cy, dir, load, cap) {
+    const vert = dir === 'up' || dir === 'down';
+    const w = vert ? 12 : 14, h = vert ? 14 : 12;
+    const x = Math.round(cx - w / 2), y = Math.round(cy - h / 2);
+    R(c, x + 2, y + 2, w, h, PAL.shadow);
+    if (vert) { R(c, x - 1, y + 4, 1, 6, PAL.black); R(c, x + w, y + 4, 1, 6, PAL.black); }
+    else { R(c, x + 4, y - 1, 6, 1, PAL.black); R(c, x + 4, y + h, 6, 1, PAL.black); }
+    R(c, x, y, w, h, PAL.blueDk);
+    R(c, x + 1, y + 1, w - 2, h - 2, PAL.woodDk);
+    const f = load.kg / cap;
+    if (f > 0) {
+      const a = load.crop === 'potato' ? PAL.potato : PAL.wheatR, b = load.crop === 'potato' ? '#a3814a' : PAL.wheatRh;
+      for (let j = 1; j < h - 1; j++) for (let i = 1; i < w - 1; i++) {
+        const hv = hash(i, j, 21);
+        if (hv < f * 1.05) R(c, x + i, y + j, 1, 1, hv < f * 0.5 ? b : a);
+      }
+    }
+    R(c, x, y, w, 1, PAL.blueHi);
+  },
+  implement(c, cx, cy, dir, id, lowered) {
+    const vert = dir === 'up' || dir === 'down';
+    const w = vert ? 14 : 5, h = vert ? 5 : 14;
+    const x = Math.round(cx - w / 2), y = Math.round(cy - h / 2);
+    const cols = { plow: [PAL.metalDk, PAL.metalHi], seeder: [PAL.blue, PAL.blueHi], planter: [PAL.green, PAL.potato], digger: [PAL.redDk, PAL.black] }[id] || [PAL.metal, PAL.metalHi];
+    R(c, x, y, w, h, PAL.black);
+    R(c, x + 1, y + 1, w - 2, h - 2, cols[0]);
+    const n = vert ? w : h;
+    for (let i = 2; i < n - 1; i += 3) { if (vert) R(c, x + i, y + 1, 1, h - 2, cols[1]); else R(c, x + 1, y + i, w - 2, 1, cols[1]); }
+    if (!lowered) { if (vert) R(c, x, y, w, 1, PAL.cream); else R(c, x, y, 1, h, PAL.cream); }
+  },
+};
+
+function rotCW(g) {
+  const H = g.length, W = g[0].length, out = [];
+  for (let r = 0; r < W; r++) { let s = ''; for (let c = 0; c < H; c++) s += g[H - 1 - c][r]; out.push(s); }
+  return out;
+}
+function gridToCanvas(grid, pal) {
+  const cv = document.createElement('canvas');
+  cv.width = grid[0].length; cv.height = grid.length;
+  const c = cv.getContext('2d');
+  grid.forEach((row, y) => { for (let x = 0; x < row.length; x++) if (row[x] !== '.') R(c, x, y, 1, 1, pal[row[x]] || '#f0f'); });
+  return cv;
+}
+function rotateCanvas(src, turns) {
+  const c = document.createElement('canvas');
+  const odd = turns % 2 === 1;
+  c.width = odd ? src.height : src.width; c.height = odd ? src.width : src.height;
+  const x = c.getContext('2d');
+  x.imageSmoothingEnabled = false;
+  x.translate(c.width / 2, c.height / 2);
+  x.rotate(turns * Math.PI / 2);
+  x.drawImage(src, -src.width / 2, -src.height / 2);
+  return c;
+}
+const DIRS = ['up', 'right', 'down', 'left'];
+function buildVehicleSprites() {
+  const base = SPRITES.TRACTOR_GRID;
+  const treadFrame = f => base.map((row, r) => row.split('').map((ch, c) => {
+    if (ch !== 'K') return ch;
+    const tread = r >= 7 ? (c === 1 || c === 12) : (c === 3 || c === 10);
+    return tread && (r + f) % 2 === 1 ? 'k' : 'K';
+  }).join(''));
+  const makeTractor = pal => {
+    const out = {};
+    [0, 1].forEach(f => { let g = treadFrame(f); DIRS.forEach(d => { (out[d] = out[d] || [])[f] = gridToCanvas(g, pal); g = rotCW(g); }); });
+    return out;
+  };
+  const makeCombine = (body, dk, hi) => {
+    const out = {};
+    [0, 1].forEach(f => {
+      const up = document.createElement('canvas'); up.width = 20; up.height = 26;
+      SPRITES.combineUp(up.getContext('2d'), f, body, dk, hi);
+      DIRS.forEach((d, i) => { (out[d] = out[d] || [])[f] = i === 0 ? up : rotateCanvas(up, i); });
+    });
+    return out;
+  };
+  SPRITES.frames.tractor = makeTractor(SPRITES.tractorPal(PAL.red, PAL.redDk, PAL.redHi));
+  SPRITES.frames.tractorSKR = makeTractor(SPRITES.tractorPal(PAL.blue, PAL.blueDk, PAL.blueHi));
+  SPRITES.frames.combine = makeCombine(PAL.red, PAL.redDk, PAL.redHi);
+  SPRITES.frames.combineSKR = makeCombine(PAL.green, PAL.greenDk, PAL.greenHi);
+}
+
+/* =====================================================================
+   4. UPDATE — ruch, kolizje, czas, prace polowe, usługi, ekonomia.
+   ===================================================================== */
+const DIRV = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+const BEHIND = { up: [0, 1], down: [0, -1], left: [1, 0], right: [-1, 0] };
+function rotOffset(dir, ox, oy) {
+  if (dir === 'right') return [-oy, ox];
+  if (dir === 'down') return [-ox, -oy];
+  if (dir === 'left') return [oy, -ox];
+  return [ox, oy];
+}
+
+/* ---------- log i efekty ---------- */
+function logMsg(text, type = 'info') {
+  const S = GAME_STATE;
+  S.log.unshift({ d: S.day, t: text, k: type });
+  if (S.log.length > 80) S.log.length = 80;
+  RT.logDirty = true;
+}
+function throttledLog(key, text, type, sec = 3) {
+  const now = performance.now() / 1000;
+  if ((RT.throttle[key] || 0) > now) return;
+  RT.throttle[key] = now + sec;
+  logMsg(text, type);
+}
+function popup(x, y, text, col) { RT.popups.push({ x, y, text, col: col || '#f0e6c4', t: 1.3 }); }
+function dust(x, y, col, n) {
+  for (let i = 0; i < n; i++) RT.particles.push({
+    x: x + (Math.random() - 0.5) * 10, y: y + (Math.random() - 0.5) * 10,
+    vx: (Math.random() - 0.5) * 14, vy: -Math.random() * 10, life: 0.6 + Math.random() * 0.4, max: 1, col, size: Math.random() > 0.6 ? 2 : 1,
+  });
+}
+
+/* ---------- mapa / kolizje ---------- */
+function tileIndexAt(px, py) {
+  const tx = Math.floor(px / TS), ty = Math.floor(py / TS);
+  if (tx < 0 || ty < 0 || tx >= COLS || ty >= ROWS) return -1;
+  return ty * COLS + tx;
+}
+function isSolidTile(tx, ty) {
+  if (tx < 0 || ty < 0 || tx >= COLS || ty >= ROWS) return true;
+  const t = MAP.tile[ty * COLS + tx];
+  return t === TILE.BUILD || t === TILE.TREE || t === TILE.WATER;
+}
+function collides(x, y, hb) {
+  const h = hb / 2;
+  return isSolidTile(Math.floor((x - h) / TS), Math.floor((y - h) / TS)) ||
+         isSolidTile(Math.floor((x + h - 0.01) / TS), Math.floor((y - h) / TS)) ||
+         isSolidTile(Math.floor((x - h) / TS), Math.floor((y + h - 0.01) / TS)) ||
+         isSolidTile(Math.floor((x + h - 0.01) / TS), Math.floor((y + h - 0.01) / TS));
+}
+
+/* ---------- pojazdy i narzędzia ---------- */
+function AV() { return GAME_STATE.vehicles[GAME_STATE.active]; }
+function workDefFor(vid) {
+  if (vid === 'combine') return CONFIG.COMBINE_WORK;
+  const v = GAME_STATE.vehicles[vid];
+  return v.implement ? EQUIP[v.implement] : null;
+}
+function capOf(vid) {
+  if (vid === 'combine') return VEH.combine.capKg;
+  return GAME_STATE.vehicles.tractor.implement === 'trailer' ? VEH.tractor.capKg : 0;
+}
+function otherVehicleId() { return GAME_STATE.active === 'tractor' ? 'combine' : 'tractor'; }
+function canSwitchVehicle() {
+  const S = GAME_STATE, o = S.vehicles[otherVehicleId()], v = AV();
+  return o.owned && Math.hypot(o.x - v.x, o.y - v.y) <= CONFIG.SWITCH_DIST;
+}
+
+function currentFieldTile(v) {
+  v = v || AV();
+  const i = tileIndexAt(v.x, v.y);
+  if (i < 0 || MAP.field[i] < 0) return null;
+  const fid = MAP.field[i], idx = MAP.fieldIdx[i];
+  return { fid, idx, tile: GAME_STATE.fields[fid].tiles[idx], def: LAYOUT.fields[fid], tx: i % COLS, ty: (i / COLS) | 0 };
+}
+function tileMatches(t, w) {
+  if (w.task === 'plow') return t.s === ST.FALLOW;
+  if (w.task === 'sow') return t.s === ST.PLOWED;
+  if (w.task === 'harvest' || w.task === 'dig') return t.s === ST.READY && t.c === w.crop;
+  if (w.task === 'collect') return t.s === ST.DUG;
+  return false;
+}
+function countMatch(fid, w) { return GAME_STATE.fields[fid].tiles.reduce((n, t) => n + (tileMatches(t, w) ? 1 : 0), 0); }
+function fieldCounts(fid) {
+  const c = { fallow: 0, plowed: 0, grow: 0, gsum: 0, readyW: 0, readyP: 0, dug: 0, total: 0 };
+  GAME_STATE.fields[fid].tiles.forEach(t => {
+    c.total++;
+    if (t.s === ST.FALLOW) c.fallow++;
+    else if (t.s === ST.PLOWED) c.plowed++;
+    else if (t.s === ST.SOWN || t.s === ST.GROWING) { c.grow++; c.gsum += t.g; }
+    else if (t.s === ST.READY) { if (t.c === 'wheat') c.readyW++; else c.readyP++; }
+    else if (t.s === ST.DUG) c.dug++;
+  });
+  return c;
+}
+function fieldBusy(fid) { return GAME_STATE.services.some(j => j.fid === fid); }
+function fieldHint(fid) {
+  const c = fieldCounts(fid);
+  if (c.readyW) return 'Pszenica dojrzała — zbiera ją kombajn (kup w wiacie albo zamów SKR).';
+  if (c.dug) return 'Wykopane ziemniaki leżą na polu — podczep w wiacie przyczepę i zbierz je.';
+  if (c.readyP) return 'Ziemniaki do wykopania — potrzebna kopaczka (wiata) albo usługa SKR.';
+  if (c.plowed) return 'Zaorane — podczep w wiacie siewnik (pszenica) albo sadzarkę (ziemniaki).';
+  if (c.fallow) return 'Ugór — podczep w wiacie pług.';
+  if (c.grow) return `Uprawa rośnie (${Math.round(c.gsum / c.grow * 100)}%). Przyspiesz czas albo prześpij noc.`;
+  return '';
+}
+
+/* ---------- czas, wzrost, ceny ---------- */
+function growCrops(days) {
+  const S = GAME_STATE;
+  S.fields.forEach((f, fi) => {
+    let becameReady = false;
+    f.tiles.forEach(t => {
+      if (t.s !== ST.SOWN && t.s !== ST.GROWING) return;
+      t.g += days / CROPS[t.c].growDays;
+      if (t.g >= 1) { t.g = 1; t.s = ST.READY; becameReady = true; }
+      else if (t.g >= CONFIG.SPROUT_AT) t.s = ST.GROWING;
+    });
+    if (becameReady && !f.tiles.some(t => t.s === ST.SOWN || t.s === ST.GROWING))
+      logMsg(`${LAYOUT.fields[fi].name}: plon gotowy do zbioru!`, 'good');
+  });
+}
+
+function updatePrices() {
+  const S = GAME_STATE, news = [];
+  for (const k in CROPS) {
+    const base = CROPS[k].basePrice;
+    S.prevPrices[k] = S.prices[k];
+    let p = S.prices[k] * (1 + (Math.random() * 2 - 1) * CONFIG.PRICE_VOLATILITY);
+    p += (base - p) * CONFIG.PRICE_REVERSION;
+    S.prices[k] = round2(clamp(p, base * CONFIG.PRICE_MIN, base * CONFIG.PRICE_MAX));
+    const ch = (S.prices[k] - S.prevPrices[k]) / S.prevPrices[k];
+    const pl = k === 'potato';
+    if (Math.abs(ch) >= 0.05) news.push(`${CROPS[k].name} ${ch > 0 ? (pl ? 'drożeją' : 'drożeje') : (pl ? 'tanieją' : 'tanieje')} (${fmtPrice(S.prices[k])} PLN/kg)`);
+  }
+  if (news.length) logMsg('Skup: ' + news.join(', ') + '.');
+}
+
+function newDay() {
+  const S = GAME_STATE;
+  S.day++;
+  S.dayTime = 0;
+  S.cash = round2(S.cash - CONFIG.UPKEEP_PER_DAY);
+  logMsg(`Dzień ${S.day}. Utrzymanie gospodarstwa: -${fmtMoney(CONFIG.UPKEEP_PER_DAY)}.`);
+  updatePrices();
+  if (S.cash < 0) logMsg('Konto na minusie! Sprzedaj plony, zanim GS przestanie dawać na zeszyt.', 'bad');
+  saveGame(true);
+}
+function advanceTime(days) {
+  const S = GAME_STATE;
+  S.dayTime += days;
+  growCrops(days);
+  updateServices(days);
+  if (S.dayTime >= 1) newDay();
+}
+function sleepNight() {
+  if (RT.fade > 0.3) return;
+  const S = GAME_STATE;
+  const rem = 1 - S.dayTime;
+  growCrops(rem);
+  updateServices(rem);
+  newDay();
+  RT.fade = 1.6; RT.fadeText = `DZIEŃ ${S.day}`;
+}
+function setTimeSpeed(idx) {
+  RT.timeIdx = clamp(idx, 0, CONFIG.TIME_SPEEDS.length - 1);
+  RT.ctxSig = '';
+}
+
+/* ---------- stan pojazdu ---------- */
+function raiseTool(msg, type) {
+  const S = GAME_STATE, v = AV(), vid = S.active;
+  if (!v.toolDown) return;
+  const w = workDefFor(vid);
+  v.toolDown = false;
+  if (w && (w.task === 'harvest' || w.task === 'collect') && RT.sessionKg > 0) logMsg(`Zebrano ${fmtKg(RT.sessionKg)} ${CROPS[w.crop].gen}.`, 'good');
+  else if (w && RT.sessionTiles > 0) logMsg(`${w.verb}: ${RT.sessionTiles} ${zag(RT.sessionTiles)}.`);
+  RT.sessionKg = 0; RT.sessionTiles = 0;
+  if (msg) logMsg(msg, type);
+}
+
+function checkVehicle(vid) {
+  const S = GAME_STATE, v = S.vehicles[vid], C = VEH[vid], W = S.flags.warn;
+  if (v.cond <= 0 && !v.broken) {
+    v.cond = 0; v.broken = true; RT.target = null;
+    if (vid === S.active) raiseTool();
+    logMsg(`AWARIA! ${C.name} stanął. Wezwij mechanika — warsztat wychodzi dużo taniej, jeśli zdążysz przed awarią.`, 'bad');
+  }
+  if (v.fuel <= 0) {
+    v.fuel = 0;
+    if (!W[vid + 'empty']) { W[vid + 'empty'] = true; RT.target = null; if (vid === S.active) raiseTool(); logMsg(`Skończyło się paliwo! ${C.name} stoi.`, 'bad'); }
+  } else W[vid + 'empty'] = false;
+  const fuelPct = v.fuel / C.tankL * 100;
+  if (fuelPct < CONFIG.WARN_FUEL_PCT && !W[vid + 'fuel'] && v.fuel > 0) { W[vid + 'fuel'] = true; logMsg(`Uwaga: niski poziom paliwa (${C.name}).`, 'warn'); }
+  if (fuelPct > CONFIG.WARN_FUEL_PCT + 10) W[vid + 'fuel'] = false;
+  if (v.cond < CONFIG.WARN_COND_PCT && !W[vid + 'cond'] && !v.broken) { W[vid + 'cond'] = true; logMsg(`Uwaga: ${C.name} stuka — zajrzyj do warsztatu.`, 'warn'); }
+  if (v.cond > CONFIG.WARN_COND_PCT + 10) W[vid + 'cond'] = false;
+}
+function consumeWork(vid, w) {
+  const v = GAME_STATE.vehicles[vid];
+  v.fuel = Math.max(0, v.fuel - w.fuel);
+  v.cond = Math.max(0, v.cond - w.wear);
+  checkVehicle(vid);
+}
+
+/* ---------- prace polowe ---------- */
+function toolLabel(fid) {
+  const S = GAME_STATE, v = AV(), w = workDefFor(S.active);
+  if (v.toolDown) return `Podnieś ${w.short}`;
+  if (!w) return 'Brak narzędzia — podjedź pod wiatę';
+  if (countMatch(fid, w) > 0) {
+    let l = `Opuść ${w.short} — ${w.verb.toLowerCase()}`;
+    if (w.task === 'sow') l += ` (${S.seeds[w.crop]} por.)`;
+    return l;
+  }
+  return `${w.short[0].toUpperCase() + w.short.slice(1)} nie pasuje do tego pola`;
+}
+
+function toggleTool() {
+  const S = GAME_STATE, v = AV(), vid = S.active;
+  if (v.toolDown) { const w = workDefFor(vid); raiseTool(`${w.short[0].toUpperCase() + w.short.slice(1)} ${w.fem ? 'podniesiona' : 'podniesiony'}.`); return; }
+  const ft = currentFieldTile(v);
+  if (!ft) { logMsg('Wjedź na pole albo stań na żółtym prostokącie przed budynkiem.'); return; }
+  if (!S.fields[ft.fid].owned) { logMsg(`${ft.def.name} nie jest twoja — możesz ją kupić (opcja w panelu).`, 'warn'); return; }
+  if (fieldBusy(ft.fid)) { logMsg(`Na polu ${ft.def.name} pracuje teraz ekipa SKR.`); return; }
+  const w = workDefFor(vid);
+  if (!w) { logMsg('Ciągnik nie ma podczepionego narzędzia — podjedź pod wiatę.', 'warn'); return; }
+  if (v.fuel <= 0) { logMsg('Bez paliwa nie ruszysz.', 'warn'); return; }
+  if (countMatch(ft.fid, w) === 0) { logMsg(`${ft.def.name}: ${w.short} nic tu nie zrobi. ${fieldHint(ft.fid)}`, 'warn'); return; }
+  if (w.task === 'sow' && S.seeds[w.crop] <= 0) { logMsg(`Brak materiału (${CROPS[w.crop].seedName}). Kup w skupie.`, 'warn'); return; }
+  if (w.task === 'harvest' || w.task === 'collect') {
+    if (v.load.kg >= capOf(vid) - 1) { logMsg(`${VEH[vid].capName} pełna — rozładuj w stodole.`, 'warn'); return; }
+    if (v.load.kg > 0 && v.load.crop !== w.crop) { logMsg('Na przyczepie jest inny plon — najpierw rozładuj w stodole.', 'warn'); return; }
+  }
+  v.toolDown = true;
+  RT.lastWorkKey = -1; RT.sessionKg = 0; RT.sessionTiles = 0;
+  logMsg(`${w.verb}: ${w.short} ${w.fem ? 'opuszczona' : 'opuszczony'}. Jedź po zagonach.`);
+  processCurrentTile();
+}
+
+function processCurrentTile() {
+  const S = GAME_STATE, vid = S.active, v = AV();
+  if (!v.toolDown) return;
+  const ft = currentFieldTile(v);
+  if (!ft || !S.fields[ft.fid].owned || fieldBusy(ft.fid)) { raiseTool('Zjechano z pola — narzędzie podniesione.'); return; }
+  const key = ft.fid * 10000 + ft.idx;
+  if (key === RT.lastWorkKey) return;
+  RT.lastWorkKey = key;
+  const w = workDefFor(vid), t = ft.tile;
+  if (!tileMatches(t, w)) return;
+  const cx = (ft.tx + 0.5) * TS, cy = (ft.ty + 0.5) * TS;
+
+  if (w.task === 'plow') {
+    t.s = ST.PLOWED; t.c = null; t.g = 0;
+    RT.sessionTiles++; dust(cx, cy, PAL.soilHi, 6);
+  } else if (w.task === 'sow') {
+    if (S.seeds[w.crop] <= 0) { raiseTool(`Skończył się materiał siewny (${CROPS[w.crop].seedName}).`, 'warn'); return; }
+    S.seeds[w.crop]--;
+    t.s = ST.SOWN; t.c = w.crop; t.g = 0;
+    RT.sessionTiles++; dust(cx, cy, PAL.seed, 3);
+  } else if (w.task === 'dig') {
+    t.s = ST.DUG;
+    RT.sessionTiles++; dust(cx, cy, PAL.potato, 5);
+  } else if (w.task === 'harvest' || w.task === 'collect') {
+    const L = v.load, cap = capOf(vid);
+    const cr = CROPS[w.crop];
+    const kg = Math.round(cr.yieldKg * (1 + (Math.random() * 2 - 1) * CONFIG.YIELD_VARIANCE));
+    const take = Math.min(kg, cap - L.kg);
+    L.crop = w.crop; L.kg += take;
+    S.stats.harvestedKg += take; RT.sessionKg += take;
+    t.s = ST.FALLOW; t.c = null; t.g = 0;
+    popup(cx, cy - 8, '+' + take + ' KG', '#ecd27a');
+    dust(cx, cy, w.crop === 'wheat' ? PAL.wheatRh : PAL.potato, 5);
+  }
+  consumeWork(vid, w);
+  if (!v.toolDown) return;
+  if ((w.task === 'harvest' || w.task === 'collect') && v.load.kg >= capOf(vid)) { raiseTool(`${VEH[vid].capName} pełna — jedź do stodoły i rozładuj.`, 'warn'); return; }
+  if (countMatch(ft.fid, w) === 0) raiseTool(`${ft.def.name}: ${w.done}`, 'good');
+}
+
+/* ---------- usługi SKR ---------- */
+function serviceTileList(fid, kind) {
+  const f = LAYOUT.fields[fid], tiles = GAME_STATE.fields[fid].tiles, out = [];
+  for (let r = 0; r < f.h; r++) for (let k = 0; k < f.w; k++) {
+    const c = r % 2 ? f.w - 1 - k : k, idx = r * f.w + c, t = tiles[idx]; // jazda wężykiem
+    if (kind === 'harvest_wheat' && t.s === ST.READY && t.c === 'wheat') out.push(idx);
+    else if (kind === 'harvest_potato' && ((t.s === ST.READY && t.c === 'potato') || t.s === ST.DUG)) out.push(idx);
+    else if (kind === 'plant_potato' && t.s === ST.PLOWED) out.push(idx);
+  }
+  return out;
+}
+function serviceCost(kind, n) { const s = CONFIG.SERVICES[kind]; return round2(s.fee + n * s.perTile); }
+function serviceCount(fid, kind) {
+  const n = serviceTileList(fid, kind).length;
+  return kind === 'plant_potato' ? Math.min(n, GAME_STATE.seeds.potato) : n;
+}
+function serviceOptions(fid, withName) {
+  const S = GAME_STATE;
+  if (!S.fields[fid].owned || fieldBusy(fid)) return [];
+  const pre = withName ? LAYOUT.fields[fid].name + ': ' : '';
+  const out = [];
+  [['harvest_wheat', 'kombajn SKR'], ['harvest_potato', 'wykopki SKR'], ['plant_potato', 'sadzenie SKR']].forEach(([kind, lbl]) => {
+    const n = serviceCount(fid, kind);
+    if (!n) return;
+    const cost = serviceCost(kind, n);
+    out.push({ label: `${pre}zamów ${lbl} — ${n} ${zag(n)} (${fmtMoney(cost)})`, fn: () => ACTIONS.orderService(fid, kind), disabled: S.cash < cost });
+  });
+  return out;
+}
+function updateServices(days) {
+  const S = GAME_STATE;
+  S.services.forEach(job => {
+    const def = CONFIG.SERVICES[job.kind];
+    job.t += days;
+    while (job.t >= def.daysPerTile && job.i < job.tiles.length) {
+      job.t -= def.daysPerTile;
+      const t = S.fields[job.fid].tiles[job.tiles[job.i]];
+      if (job.kind === 'plant_potato') {
+        if (t.s === ST.PLOWED) { t.s = ST.SOWN; t.c = 'potato'; t.g = 0; }
+      } else if ((t.s === ST.READY && t.c === job.crop) || (job.crop === 'potato' && t.s === ST.DUG)) {
+        const cr = CROPS[t.c];
+        job.kg += Math.round(cr.yieldKg * (1 + (Math.random() * 2 - 1) * CONFIG.YIELD_VARIANCE));
+        t.s = ST.FALLOW; t.c = null; t.g = 0;
+      }
+      job.i++;
+    }
+    if (job.i >= job.tiles.length) job.done = true;
+  });
+  S.services.filter(j => j.done).forEach(finishService);
+  S.services = S.services.filter(j => !j.done);
+}
+function finishService(job) {
+  const S = GAME_STATE, name = LAYOUT.fields[job.fid].name;
+  if (job.kind === 'plant_potato') { logMsg(`SKR: ${name} obsadzone ziemniakami.`, 'good'); return; }
+  const room = Math.max(0, CONFIG.BARN_CAP_KG - S.barn.wheat - S.barn.potato);
+  const toBarn = Math.min(room, job.kg), extra = job.kg - toBarn;
+  S.barn[job.crop] += toBarn;
+  S.stats.harvestedKg += job.kg;
+  logMsg(`SKR: ${name} — zwieziono ${fmtKg(toBarn)} ${CROPS[job.crop].gen} do stodoły.`, 'good');
+  if (extra > 0) {
+    const v = round2(extra * S.prices[job.crop] * CONFIG.SERVICE_OVERFLOW_PRICE);
+    S.cash = round2(S.cash + v);
+    logMsg(`Stodoła pełna — SKR sprzedał nadwyżkę ${fmtKg(extra)} za ${fmtMoney(v)}.`, 'warn');
+    checkGoals();
+  }
+}
+
+/* ---------- akcje ---------- */
+function repairCost(vid) { return round2((100 - GAME_STATE.vehicles[vid].cond) * CONFIG.REPAIR_PER_PCT * VEH[vid].repairMul); }
+function emergencyCost(vid) {
+  const v = GAME_STATE.vehicles[vid], E = CONFIG.EMERGENCY;
+  return round2(E.baseFee + Math.max(0, E.repairTo - v.cond) * CONFIG.REPAIR_PER_PCT * E.priceMul * VEH[vid].repairMul);
+}
+function checkGoals() {
+  const S = GAME_STATE;
+  [[5000, '5000 PLN w kasie! Czas pomyśleć o własnym sprzęcie.'],
+   [10000, '10 000 PLN! Sąsiedzi zaczynają pytać, jak to robisz.'],
+   [25000, 'CEL OSIĄGNIĘTY: 25 000 PLN! Najlepsze gospodarstwo w gminie.']]
+    .forEach(([v, msg]) => { if (S.cash >= v && !S.flags.goals[v]) { S.flags.goals[v] = true; logMsg(msg, 'good'); } });
+}
+
+const ACTIONS = {
+  unload() {
+    const S = GAME_STATE, vid = S.active, L = AV().load;
+    if (L.kg <= 0) { logMsg(`${VEH[vid].capName} jest pusta.`); return; }
+    const room = CONFIG.BARN_CAP_KG - S.barn.wheat - S.barn.potato;
+    if (room <= 0) { logMsg('Stodoła pełna! Sprzedaj coś w skupie.', 'warn'); return; }
+    const kg = Math.min(room, L.kg);
+    S.barn[L.crop] += kg; L.kg -= kg;
+    logMsg(`Rozładowano ${fmtKg(kg)} ${CROPS[L.crop].gen} do stodoły.`, 'good');
+    if (L.kg <= 0) { L.kg = 0; L.crop = null; }
+  },
+  repair(maxPct) {
+    const S = GAME_STATE, vid = S.active, v = AV(), per = CONFIG.REPAIR_PER_PCT * VEH[vid].repairMul;
+    let pct = Math.min(100 - v.cond, maxPct || 100);
+    if (pct <= 0.01) { logMsg('Mechanik: „Jak nowy, panie”.'); return; }
+    let cost = pct * per;
+    if (cost > S.cash) { pct = Math.floor(S.cash / per); cost = pct * per; }
+    if (pct <= 0) { logMsg('Nie stać cię na naprawę.', 'warn'); return; }
+    v.cond = Math.min(100, v.cond + pct); S.cash = round2(S.cash - cost);
+    logMsg(`Warsztat: ${VEH[vid].name} +${Math.round(pct)}% za ${fmtMoney(cost)}.`, 'good');
+    checkVehicle(vid);
+  },
+  refuel(maxL) {
+    const S = GAME_STATE, vid = S.active, v = AV();
+    let L = Math.min(VEH[vid].tankL - v.fuel, maxL || 999);
+    if (L < 0.5) { logMsg('Bak jest pełny.'); return; }
+    let cost = L * CONFIG.FUEL_PRICE;
+    if (cost > S.cash) { L = Math.floor(S.cash / CONFIG.FUEL_PRICE); cost = L * CONFIG.FUEL_PRICE; }
+    if (L <= 0) { logMsg('Nie stać cię na paliwo.', 'warn'); return; }
+    v.fuel += L; S.cash = round2(S.cash - cost);
+    logMsg(`Zatankowano ${Math.round(L)} L ropy za ${fmtMoney(cost)}.`, 'good');
+    checkVehicle(vid);
+  },
+  sellAll() {
+    const S = GAME_STATE;
+    let total = 0; const parts = [];
+    for (const k in CROPS) {
+      const kg = S.barn[k];
+      if (kg <= 0) continue;
+      total += round2(kg * S.prices[k]); S.barn[k] = 0;
+      parts.push(`${fmtKg(kg)} ${CROPS[k].gen}`);
+    }
+    if (!parts.length) { logMsg('W stodole nie ma nic do sprzedania.'); return; }
+    S.cash = round2(S.cash + total); S.stats.earned += total;
+    logMsg(`Sprzedano ${parts.join(' i ')} za ${fmtMoney(total)}.`, 'good');
+    checkGoals();
+  },
+  buySeeds(k, n) {
+    const S = GAME_STATE, cr = CROPS[k], cost = cr.seedPrice * n;
+    if (S.cash < cost) { logMsg(`Brakuje pieniędzy (${fmtMoney(cost)}).`, 'warn'); return; }
+    S.cash = round2(S.cash - cost); S.seeds[k] += n;
+    logMsg(`Kupiono ${n} porcji: ${cr.seedName} za ${fmtMoney(cost)}.`, 'good');
+  },
+  buyEquipment(id) {
+    const S = GAME_STATE, e = EQUIP[id];
+    if (S.equipment[id] || S.cash < e.price) return;
+    S.cash = round2(S.cash - e.price); S.equipment[id] = true;
+    logMsg(`Kupiono: ${e.name} (${fmtMoney(e.price)}). Podczep ją w wiacie.`.replace('ją', e.fem ? 'ją' : 'go'), 'good');
+  },
+  buyCombine() {
+    const S = GAME_STATE, c = S.vehicles.combine;
+    if (c.owned || S.cash < VEH.combine.price) return;
+    S.cash = round2(S.cash - VEH.combine.price);
+    Object.assign(c, makeVehicle('combine', true, LAYOUT.combinePark, null));
+    logMsg(`Kupiono ${VEH.combine.name}! Stoi przy wiacie — podjedź blisko i wciśnij T, żeby się przesiąść.`, 'good');
+  },
+  attach(id) {
+    const S = GAME_STATE, v = S.vehicles.tractor;
+    if (S.active !== 'tractor' || !S.equipment[id]) return;
+    if (v.implement === 'trailer' && v.load.kg > 0) { logMsg('Na przyczepie jest ładunek — najpierw rozładuj ją w stodole.', 'warn'); return; }
+    v.toolDown = false; v.implement = id;
+    logMsg(`Podczepiono: ${EQUIP[id].name}. ${id === 'trailer' ? 'Reszta narzędzi zostaje w wiacie.' : 'Przyczepa zostaje w wiacie.'}`);
+  },
+  buyField(fid) {
+    const S = GAME_STATE, f = LAYOUT.fields[fid];
+    if (S.fields[fid].owned || S.cash < f.price) return;
+    S.cash = round2(S.cash - f.price); S.fields[fid].owned = true;
+    logMsg(`Akt notarialny podpisany: ${f.name} jest twoja (${f.w * f.h} zagonów, ${fmtMoney(f.price)}).`, 'good');
+  },
+  orderService(fid, kind) {
+    const S = GAME_STATE, def = CONFIG.SERVICES[kind];
+    if (fieldBusy(fid)) { logMsg('Na tym polu już pracuje SKR.'); return; }
+    let tiles = serviceTileList(fid, kind);
+    if (kind === 'plant_potato') tiles = tiles.slice(0, S.seeds.potato);
+    if (!tiles.length) { logMsg('SKR nie ma tu nic do roboty.'); return; }
+    const cost = serviceCost(kind, tiles.length);
+    if (S.cash < cost) { logMsg(`Brakuje pieniędzy na usługę (${fmtMoney(cost)}).`, 'warn'); return; }
+    S.cash = round2(S.cash - cost);
+    if (kind === 'plant_potato') S.seeds.potato -= tiles.length;
+    const ft = currentFieldTile();
+    if (ft && ft.fid === fid) raiseTool();
+    S.services.push({ fid, kind, crop: kind === 'harvest_wheat' ? 'wheat' : 'potato', tiles, i: 0, t: -CONFIG.SERVICE_TRAVEL_DAYS, kg: 0, done: false });
+    logMsg(`Zamówiono: ${def.name}, ${LAYOUT.fields[fid].name} (${tiles.length} ${zag(tiles.length)}) za ${fmtMoney(cost)}. Ekipa zaraz dojedzie.`, 'good');
+  },
+  emergencyRepair() {
+    const S = GAME_STATE, vid = S.active, v = AV(), cost = emergencyCost(vid);
+    S.cash = round2(S.cash - cost);
+    v.cond = Math.max(v.cond, CONFIG.EMERGENCY.repairTo); v.broken = false;
+    logMsg(`Mechanik z SKR naprawił ${VEH[vid].name} w polu: -${fmtMoney(cost)}.`, 'bad');
+    if (S.cash < 0) logMsg('Naprawa na kredyt — kasa na minusie.', 'bad');
+    checkVehicle(vid);
+  },
+  emergencyFuel() {
+    const S = GAME_STATE, vid = S.active, E = CONFIG.EMERGENCY;
+    S.cash = round2(S.cash - E.fuelFee); AV().fuel += E.fuelL;
+    logMsg(`Sąsiad przywiózł kanister (${E.fuelL} L): -${fmtMoney(E.fuelFee)}.`, 'bad');
+    checkVehicle(vid);
+  },
+  switchVehicle() {
+    const S = GAME_STATE;
+    if (!S.vehicles.combine.owned) { logMsg('Masz tylko ciągnik. Kombajn kupisz w wiacie.'); return; }
+    if (!canSwitchVehicle()) { logMsg(`Podjedź bliżej: ${VEH[otherVehicleId()].name} stoi gdzie indziej (sprawdź minimapę).`); return; }
+    raiseTool();
+    S.active = otherVehicleId();
+    RT.target = null;
+    logMsg(`Przesiadka: ${VEH[S.active].name}.`);
+  },
+};
+
+/* ---------- panel kontekstowy ---------- */
+function buildContext() {
+  const S = GAME_STATE, vid = S.active, v = AV(), C = VEH[vid];
+  const o = { title: '', desc: '', opts: [] };
+  const addSwitch = () => {
+    if (S.vehicles.combine.owned && canSwitchVehicle())
+      o.opts.push({ label: `Przesiądź się: ${VEH[otherVehicleId()].name} [T]`, fn: ACTIONS.switchVehicle });
+  };
+  if (v.broken) {
+    o.title = 'Awaria';
+    o.desc = `${C.name}: stan techniczny 0%. Bez mechanika ani rusz.`;
+    o.opts.push({ label: `Wezwij mechanika z SKR (${fmtMoney(emergencyCost(vid))})`, fn: ACTIONS.emergencyRepair, cls: 'danger' });
+    addSwitch(); return o;
+  }
+  if (v.fuel <= 0 && RT.zone !== 'fuel') {
+    o.title = 'Brak paliwa';
+    o.desc = 'Bak pusty. Dystrybutor CPN stoi na podwórzu.';
+    o.opts.push({ label: `Kanister od sąsiada ${CONFIG.EMERGENCY.fuelL} L (${fmtMoney(CONFIG.EMERGENCY.fuelFee)})`, fn: ACTIONS.emergencyFuel, cls: 'danger' });
+    addSwitch(); return o;
+  }
+  switch (RT.zone) {
+    case 'barn': {
+      o.title = 'Stodoła';
+      o.desc = `W magazynie ${fmtKg(S.barn.wheat + S.barn.potato)} z ${fmtKg(CONFIG.BARN_CAP_KG)}.`;
+      const noCap = capOf(vid) === 0;
+      o.opts.push({ label: v.load.kg > 0 ? `Rozładuj: ${C.capName.toLowerCase()} (${fmtKg(v.load.kg)})` : noCap ? 'Rozładuj (przyczepa stoi w wiacie)' : `Rozładuj (${C.capName.toLowerCase()} pusta)`, fn: ACTIONS.unload, disabled: v.load.kg <= 0 });
+      addSwitch(); return o;
+    }
+    case 'garage': {
+      const per = CONFIG.REPAIR_PER_PCT * C.repairMul;
+      o.title = 'Warsztat';
+      o.desc = `${C.name}: stan ${Math.floor(v.cond)}%. Naprawa ${fmtPrice(per)} PLN za 1%.`;
+      o.opts.push({ label: `Napraw do 100% (${fmtMoney(repairCost(vid))})`, fn: () => ACTIONS.repair(100), disabled: v.cond >= 99.99 });
+      o.opts.push({ label: `Szybki przegląd +25% (${fmtMoney(Math.min(25, 100 - v.cond) * per)})`, fn: () => ACTIONS.repair(25), disabled: v.cond >= 99.99 });
+      addSwitch(); return o;
+    }
+    case 'fuel': {
+      const need = C.tankL - v.fuel;
+      o.title = 'Dystrybutor CPN';
+      o.desc = `Ropa ${fmtPrice(CONFIG.FUEL_PRICE)} PLN/L. Do pełna brakuje ${Math.round(need)} L.`;
+      o.opts.push({ label: `Do pełna (${fmtMoney(need * CONFIG.FUEL_PRICE)})`, fn: () => ACTIONS.refuel(), disabled: need < 0.5 });
+      o.opts.push({ label: `Dolej 20 L (${fmtMoney(Math.min(20, need) * CONFIG.FUEL_PRICE)})`, fn: () => ACTIONS.refuel(20), disabled: need < 0.5 });
+      addSwitch(); return o;
+    }
+    case 'shed': {
+      o.title = 'Wiata na maszyny';
+      if (vid === 'tractor') {
+        o.desc = `Podczepione: ${v.implement ? EQUIP[v.implement].name.toLowerCase() : 'nic'}.`;
+        for (const id in EQUIP) if (S.equipment[id])
+          o.opts.push({ label: `Podczep: ${EQUIP[id].name}${v.implement === id ? ' ✓' : ''}`, fn: () => ACTIONS.attach(id), disabled: v.implement === id });
+      } else o.desc = 'Kombajn nie potrzebuje narzędzi. Narzędzia zmieniasz ciągnikiem.';
+      for (const id in EQUIP) if (!S.equipment[id])
+        o.opts.push({ label: `Kup: ${EQUIP[id].name} (${fmtMoney(EQUIP[id].price)})`, fn: () => ACTIONS.buyEquipment(id), disabled: S.cash < EQUIP[id].price });
+      if (!S.vehicles.combine.owned)
+        o.opts.push({ label: `Kup: ${VEH.combine.name} (${fmtMoney(VEH.combine.price)})`, fn: ACTIONS.buyCombine, disabled: S.cash < VEH.combine.price });
+      addSwitch(); return o;
+    }
+    case 'shop': {
+      o.title = 'Skup i tablica ogłoszeń';
+      const val = S.barn.wheat * S.prices.wheat + S.barn.potato * S.prices.potato;
+      o.desc = `Towar w stodole wart dziś ${fmtMoney(val)}. Tu też zamówisz usługi SKR.`;
+      o.opts.push({ label: `Sprzedaj wszystko ze stodoły (${fmtMoney(val)})`, fn: ACTIONS.sellAll, disabled: val <= 0 });
+      for (const k in CROPS) CONFIG.SEED_PACKS.forEach(n => {
+        const cost = CROPS[k].seedPrice * n;
+        o.opts.push({ label: `Kup ${n}× ${CROPS[k].seedName} (${fmtMoney(cost)})`, fn: () => ACTIONS.buySeeds(k, n), disabled: S.cash < cost });
+      });
+      LAYOUT.fields.forEach((f, fid) => serviceOptions(fid, true).forEach(op => o.opts.push(op)));
+      return o;
+    }
+  }
+  const ft = currentFieldTile(v);
+  if (ft) {
+    const fs = S.fields[ft.fid];
+    if (!fs.owned) {
+      o.title = `${ft.def.name} — na sprzedaż`;
+      o.desc = `Działka ${ft.def.w * ft.def.h} zagonów. Właściciel chce ${fmtMoney(ft.def.price)}.`;
+      o.opts.push({ label: `Kup działkę (${fmtMoney(ft.def.price)})`, fn: () => ACTIONS.buyField(ft.fid), disabled: S.cash < ft.def.price });
+      addSwitch(); return o;
+    }
+    const c = fieldCounts(ft.fid);
+    o.title = `${ft.def.name} — zagon: ${ST_NAMES[ft.tile.s]}`;
+    const parts = [];
+    if (c.fallow) parts.push(`ugór ${c.fallow}`);
+    if (c.plowed) parts.push(`zaorane ${c.plowed}`);
+    if (c.grow) parts.push(`rośnie ${c.grow} (${Math.round(c.gsum / c.grow * 100)}%)`);
+    if (c.readyW) parts.push(`pszenica do zbioru ${c.readyW}`);
+    if (c.readyP) parts.push(`ziemniaki do zbioru ${c.readyP}`);
+    o.desc = parts.join(', ') + '.';
+    if (fieldBusy(ft.fid)) { o.desc += ' Pracuje tu ekipa SKR.'; addSwitch(); return o; }
+    const w = workDefFor(vid);
+    const usable = v.toolDown || (w && countMatch(ft.fid, w) > 0);
+    o.opts.push({ label: toolLabel(ft.fid), fn: toggleTool, disabled: !usable, primary: true });
+    serviceOptions(ft.fid, false).forEach(op => o.opts.push(op));
+    addSwitch(); return o;
+  }
+  o.title = 'W drodze';
+  o.desc = 'Wjedź na pole albo stań na żółtym prostokącie przed budynkiem.';
+  o.roam = true;
+  addSwitch();
+  return o;
+}
+
+function doAction() {
+  if (RT.fade > 0.8) return;
+  const c = buildContext();
+  const first = c.opts[0];
+  if (!first) { logMsg('Tu nie ma nic do zrobienia — podjedź na pole albo pod budynek.'); return; }
+  if (!first.disabled) first.fn();
+  else if (first.primary) toggleTool();   // wyświetli podpowiedź, czego brakuje
+  else logMsg('Tej akcji nie da się teraz wykonać.');
+  RT.ctxSig = '';
+}
+function doOption(i) {
+  const o = buildContext().opts[i];
+  if (o && !o.disabled) { o.fn(); RT.ctxSig = ''; }
+}
+
+/* ---------- ruch ---------- */
+function readInput() {
+  const k = RT.keys;
+  let x = 0, y = 0;
+  if (k.has('ArrowLeft') || k.has('KeyA')) x -= 1;
+  if (k.has('ArrowRight') || k.has('KeyD')) x += 1;
+  if (k.has('ArrowUp') || k.has('KeyW')) y -= 1;
+  if (k.has('ArrowDown') || k.has('KeyS')) y += 1;
+  if (RT.touchDir) { x += DIRV[RT.touchDir][0]; y += DIRV[RT.touchDir][1]; }
+  return [x, y];
+}
+function updateVehicle(dt) {
+  const S = GAME_STATE, vid = S.active, v = AV(), C = VEH[vid];
+  let [ix, iy] = readInput();
+  if (ix || iy) RT.target = null;
+  else if (RT.target) {
+    const dx = RT.target.x - v.x, dy = RT.target.y - v.y, d = Math.hypot(dx, dy);
+    if (d < 2) RT.target = null; else { ix = dx / d; iy = dy / d; }
+  }
+  RT.moving = false;
+  if (!ix && !iy) return;
+  if (v.broken) { throttledLog('broken', 'Maszyna zepsuta — wezwij mechanika (spacja).', 'bad'); RT.target = null; return; }
+  if (v.fuel <= 0) { throttledLog('nofuel', 'Brak paliwa — nie ruszysz.', 'bad'); RT.target = null; return; }
+
+  const len = Math.hypot(ix, iy); ix /= len; iy /= len;
+  const ti = tileIndexAt(v.x, v.y);
+  const terrain = ti >= 0 ? (CONFIG.TERRAIN_SPEED[MAP.tile[ti]] || 1) : 1;
+  const sp = C.speed * terrain * (v.toolDown ? C.workSpeedMul : 1) * (1 - C.loadSlowdown * v.load.kg / Math.max(1, C.capKg));
+  const ox = v.x, oy = v.y;
+  const nx = v.x + ix * sp * dt; if (!collides(nx, v.y, C.hitbox)) v.x = nx;
+  const ny = v.y + iy * sp * dt; if (!collides(v.x, ny, C.hitbox)) v.y = ny;
+  const moved = Math.hypot(v.x - ox, v.y - oy);
+  if (Math.abs(ix) > Math.abs(iy) + 0.01) v.dir = ix > 0 ? 'right' : 'left';
+  else if (Math.abs(iy) > 0.01) v.dir = iy > 0 ? 'down' : 'up';
+  if (RT.target) {
+    if (moved < sp * dt * 0.15) { RT.stuckT += dt; if (RT.stuckT > 0.35) { RT.target = null; RT.stuckT = 0; } }
+    else RT.stuckT = 0;
+  }
+  if (moved > 0.01) {
+    RT.moving = true;
+    v.fuel = Math.max(0, v.fuel - C.fuelDrivePerSec * dt);
+    v.cond = Math.max(0, v.cond - C.wearDrivePerSec * dt);
+    checkVehicle(vid);
+  }
+  if (v.toolDown) processCurrentTile();
+}
+
+function updateEffects(dt) {
+  const S = GAME_STATE, v = AV();
+  RT.animT += dt;
+  RT.smokeT -= dt;
+  if ((RT.moving || v.broken) && RT.smokeT <= 0) {
+    RT.smokeT = v.broken ? 0.18 : (v.toolDown ? 0.1 : 0.16);
+    const [ox, oy] = S.active === 'combine' ? rotOffset(v.dir, 3.5, -3) : rotOffset(v.dir, 2.5, -4.5);
+    RT.particles.push({ x: v.x + ox, y: v.y + oy, vx: (Math.random() - 0.5) * 6, vy: -10 - Math.random() * 6, life: 0.9, max: 0.9, col: v.broken ? '#1c1a16' : '#8e8a80', size: 2 });
+  }
+  if (v.toolDown && RT.moving && Math.random() < 0.5) {
+    const b = BEHIND[v.dir], w = workDefFor(S.active);
+    dust(v.x + b[0] * 11, v.y + b[1] * 11, w && w.task === 'harvest' ? '#c9b26a' : w && w.task === 'collect' ? PAL.potato : PAL.soilHi, 1);
+  }
+  RT.particles.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; });
+  RT.particles = RT.particles.filter(p => p.life > 0);
+  RT.popups.forEach(p => { p.y -= 12 * dt; p.t -= dt; });
+  RT.popups = RT.popups.filter(p => p.t > 0);
+}
+
+function update(dt) {
+  const S = GAME_STATE;
+  if (RT.fade > 0) RT.fade = Math.max(0, RT.fade - dt);
+  const speed = CONFIG.TIME_SPEEDS[RT.timeIdx];
+  if (speed === 0) return; // pauza zamraża wszystko
+  advanceTime(dt * speed / CONFIG.DAY_LENGTH);
+  updateVehicle(dt);
+  const v = AV(), i = tileIndexAt(v.x, v.y);
+  RT.zone = i >= 0 ? MAP.zone[i] : null;
+  updateEffects(dt);
+}
+
+/* ---------- zapis / odczyt ---------- */
+function saveGame(silent) {
+  try {
+    localStorage.setItem(CONFIG.SAVE_KEY, JSON.stringify(GAME_STATE));
+    if (!silent) logMsg('Gra zapisana.', 'good');
+  } catch (e) { if (!silent) logMsg('Zapis niedostępny — przeglądarka blokuje localStorage w tym oknie.', 'warn'); }
+}
+function hasSave() { try { return !!localStorage.getItem(CONFIG.SAVE_KEY); } catch (e) { return false; } }
+function loadGame() {
+  try {
+    const raw = localStorage.getItem(CONFIG.SAVE_KEY);
+    if (!raw) { logMsg('Nie ma jeszcze żadnego zapisu.', 'warn'); return; }
+    const d = JSON.parse(raw);
+    if (!d || d.version !== 3 || !Array.isArray(d.fields) || d.fields.length !== LAYOUT.fields.length) throw new Error('bad');
+    GAME_STATE = d;
+    resetRuntime();
+    logMsg(`Wczytano zapis z dnia ${d.day}.`, 'good');
+  } catch (e) { logMsg('Nie udało się wczytać zapisu.', 'warn'); }
+}
+function newGame() {
+  GAME_STATE = createNewState();
+  resetRuntime();
+  logMsg('Wiosna 1995. Pole I (na prawo od podwórza) jest zaorane, siewnik podczepiony, w worku 50 porcji ziarna. Wjedź na pole i wciśnij spację.', 'good');
+  logMsg('Zboże zbiera kombajn: na start zamów kombajn z SKR (na polu albo w skupie). Ziemniaki: sadzarka → kopaczka → przyczepa (albo usługi SKR). Przyczepa i narzędzia stoją w wiacie.');
+  logMsg('Czas: P – pauza, + / − – tempo. Gdy uprawa rośnie, przyspiesz do 8× albo prześpij noc.');
+}
+
+/* =====================================================================
+   5. RENDER — mapa z kamerą, pojazdy, efekty, HUD, minimapa.
+   ===================================================================== */
+const cv = document.getElementById('game');
+cv.width = CONFIG.VIEW_W; cv.height = CONFIG.VIEW_H;
+const ctx = cv.getContext('2d');
+ctx.imageSmoothingEnabled = false;
+const bg = document.createElement('canvas');
+bg.width = MAP_W; bg.height = MAP_H;
+const bctx = bg.getContext('2d');
+bctx.imageSmoothingEnabled = false;
+
+function renderBackground() {
+  const c = bctx;
+  const at = (x, y) => (x < 0 || y < 0 || x >= COLS || y >= ROWS) ? -1 : MAP.tile[y * COLS + x];
+  for (let ty = 0; ty < ROWS; ty++) for (let tx = 0; tx < COLS; tx++) {
+    const t = at(tx, ty), px = tx * TS, py = ty * TS;
+    if (t === TILE.ROAD) SPRITES.road(c, px, py, tx, ty, at(tx - 1, ty) === TILE.ROAD || at(tx + 1, ty) === TILE.ROAD, at(tx, ty - 1) === TILE.ROAD || at(tx, ty + 1) === TILE.ROAD);
+    else if (t === TILE.YARD || t === TILE.BUILD) SPRITES.yard(c, px, py, tx, ty);
+    else if (t === TILE.WATER) SPRITES.water(c, px, py, tx, ty, { top: at(tx, ty - 1) !== TILE.WATER, left: at(tx - 1, ty) !== TILE.WATER, right: at(tx + 1, ty) !== TILE.WATER, bottom: at(tx, ty + 1) !== TILE.WATER });
+    else SPRITES.grass(c, px, py, tx, ty);
+  }
+  for (let ty = 0; ty < ROWS; ty++) for (let tx = 0; tx < COLS; tx++)
+    if (at(tx, ty) === TILE.TREE) SPRITES.tree(c, tx * TS, ty * TS, tx, ty);
+  LAYOUT.buildings.forEach(b => { const fn = SPRITES[b.sprite]; if (fn) fn.call(SPRITES, c, b.x * TS, b.y * TS, b.w * TS, b.h * TS); });
+  LAYOUT.buildings.forEach(b => {
+    if (!b.label) return;
+    drawPlate(c, b.label, b.x * TS + b.w * TS / 2, b.id === 'fuel' ? b.y * TS - 6 : b.y * TS + 6);
+  });
+  LAYOUT.fields.forEach(f => drawText(c, f.name, f.x * TS + 1, f.y * TS - 7, PAL.cream, PAL.black));
+}
+
+function drawFields(camX, camY) {
+  const S = GAME_STATE;
+  const x0 = Math.floor(camX / TS), y0 = Math.floor(camY / TS);
+  const x1 = x0 + Math.ceil(CONFIG.VIEW_W / TS) + 1, y1 = y0 + Math.ceil(CONFIG.VIEW_H / TS) + 1;
+  LAYOUT.fields.forEach((f, fi) => {
+    if (f.x > x1 || f.y > y1 || f.x + f.w < x0 || f.y + f.h < y0) return;
+    const fs = S.fields[fi];
+    for (let j = 0; j < f.h; j++) for (let i = 0; i < f.w; i++) {
+      const tx = f.x + i, ty = f.y + j;
+      if (tx < x0 || tx > x1 || ty < y0 || ty > y1) continue;
+      SPRITES.fieldTile(ctx, tx * TS, ty * TS, tx, ty, fs.tiles[j * f.w + i]);
+    }
+    const px = f.x * TS, py = f.y * TS, pw = f.w * TS, ph = f.h * TS;
+    R(ctx, px - 1, py - 1, pw + 2, 1, PAL.grassDk); R(ctx, px - 1, py + ph, pw + 2, 1, PAL.grassDk);
+    R(ctx, px - 1, py, 1, ph, PAL.grassDk); R(ctx, px + pw, py, 1, ph, PAL.grassDk);
+    if (!fs.owned) { // płot z palików i tablica „na sprzedaż”
+      for (let x = px; x < px + pw; x += 6) { R(ctx, x, py - 2, 2, 3, PAL.woodDk); R(ctx, x, py + ph - 1, 2, 3, PAL.woodDk); }
+      for (let y = py; y < py + ph; y += 6) { R(ctx, px - 2, y, 3, 2, PAL.woodDk); R(ctx, px + pw - 1, y, 3, 2, PAL.woodDk); }
+      R(ctx, px + pw / 2, py + 22, 2, 10, PAL.woodDk);
+      drawPlate(ctx, 'NA SPRZEDAŻ', px + pw / 2 + 1, py + 10, '#e8d27a');
+      drawPlate(ctx, `${f.price} PLN`, px + pw / 2 + 1, py + 20, PAL.cream);
+    }
+  });
+}
+
+function drawZones(time) {
+  const blink = (Math.sin(time * 5) + 1) / 2;
+  LAYOUT.buildings.forEach(b => {
+    if (!b.zone) return;
+    const z = b.zone, x = z.x * TS, y = z.y * TS, w = z.w * TS, h = z.h * TS;
+    const inside = RT.zone === b.id;
+    const col = inside ? '#f0dc8a' : (blink > 0.5 ? '#c9a43a' : '#8f7a3a');
+    for (let i = 0; i < w; i += 4) { R(ctx, x + i, y + 1, 2, 1, col); R(ctx, x + i, y + h - 2, 2, 1, col); }
+    for (let i = 0; i < h; i += 4) { R(ctx, x + 1, y + i, 1, 2, col); R(ctx, x + w - 2, y + i, 1, 2, col); }
+    if (inside) { ctx.globalAlpha = 0.18; R(ctx, x, y, w, h, '#f0dc8a'); ctx.globalAlpha = 1; }
+  });
+}
+function drawTargetMarker(time) {
+  if (!RT.target) return;
+  const x = Math.round(RT.target.x), y = Math.round(RT.target.y), s = 2 + ((time * 6) | 0) % 2;
+  [[-s - 1, -s - 1], [s, -s - 1], [-s - 1, s], [s, s]].forEach(([a, b]) => R(ctx, x + a, y + b, 2, 2, '#f0dc8a'));
+}
+function drawTileHighlight() {
+  const ft = currentFieldTile();
+  if (!ft) return;
+  const x = ft.tx * TS, y = ft.ty * TS;
+  ctx.globalAlpha = 0.55;
+  R(ctx, x, y, TS, 1, '#f0e6c4'); R(ctx, x, y + TS - 1, TS, 1, '#f0e6c4');
+  R(ctx, x, y, 1, TS, '#f0e6c4'); R(ctx, x + TS - 1, y, 1, TS, '#f0e6c4');
+  ctx.globalAlpha = 1;
+}
+
+function drawSprite(spr, cx, cy, lift) {
+  const x = Math.round(cx - spr.width / 2), y = Math.round(cy - spr.height / 2) - (lift || 0);
+  R(ctx, x + 2, y + 3, spr.width, spr.height - 2, PAL.shadow);
+  ctx.drawImage(spr, x, y);
+  return y;
+}
+function labelAbove(text, cx, y, col) { drawText(ctx, text, Math.round(cx - textWidth(text) / 2), y - 8, col, PAL.black); }
+
+function drawTractorVehicle(v, isActive, time) {
+  const b = BEHIND[v.dir];
+  if (v.implement === 'trailer') {
+    const tcx = v.x + b[0] * 17, tcy = v.y + b[1] * 17;
+    const hx = Math.round(v.x + b[0] * 8), hy = Math.round(v.y + b[1] * 8);
+    const ex = Math.round(tcx - b[0] * 7), ey = Math.round(tcy - b[1] * 7);
+    R(ctx, Math.min(hx, ex), Math.min(hy, ey), Math.abs(ex - hx) + 1, Math.abs(ey - hy) + 1, PAL.black);
+    SPRITES.trailer(ctx, tcx, tcy, v.dir, v.load, VEH.tractor.capKg);
+  } else if (v.implement) SPRITES.implement(ctx, v.x + b[0] * 11, v.y + b[1] * 11, v.dir, v.implement, v.toolDown);
+  const moving = isActive && RT.moving;
+  const frame = moving ? ((RT.animT * 12) | 0) % 2 : 0;
+  const jx = moving && v.toolDown ? ((RT.animT * 20) | 0) % 2 : 0;
+  return drawSprite(SPRITES.frames.tractor[v.dir][frame], v.x, v.y, jx);
+}
+function drawCombineVehicle(v, isActive) {
+  const moving = isActive && (RT.moving || v.toolDown);
+  const frame = moving ? ((RT.animT * 10) | 0) % 2 : 0;
+  return drawSprite(SPRITES.frames.combine[v.dir][frame], v.x, v.y, 0);
+}
+
+/* Sprzęt, który nie jest podczepiony, stoi pod wiatą. */
+const SHED_SLOTS = { trailer: [14, 13], plow: [38, 5], seeder: [38, 16], planter: [64, 5], digger: [64, 16] };
+function drawShedContents() {
+  const S = GAME_STATE, b = LAYOUT.buildings.find(o => o.id === 'shed');
+  const x0 = b.x * TS, y0 = b.y * TS + 26;
+  for (const id in SHED_SLOTS) {
+    if (!S.equipment[id] || S.vehicles.tractor.implement === id) continue;
+    const [sx, sy] = SHED_SLOTS[id];
+    if (id === 'trailer') SPRITES.trailer(ctx, x0 + sx, y0 + sy, 'up', { crop: null, kg: 0 }, 1);
+    else SPRITES.implement(ctx, x0 + sx, y0 + sy, 'up', id, false);
+  }
+}
+
+function drawVehicles(time) {
+  const S = GAME_STATE;
+  const list = ['tractor', 'combine'].filter(id => S.vehicles[id].owned).sort((a, b) => S.vehicles[a].y - S.vehicles[b].y);
+  list.forEach(id => {
+    const v = S.vehicles[id], act = id === S.active;
+    const top = id === 'tractor' ? drawTractorVehicle(v, act, time) : drawCombineVehicle(v, act);
+    const blink = ((time * 3) | 0) % 2 === 0;
+    if (act && v.toolDown) labelAbove(workDefFor(id).verb, v.x, top, '#f0e6c4');
+    else if (v.broken && blink) labelAbove('AWARIA', v.x, top, '#ff7a64');
+    else if (v.fuel <= 0 && blink) labelAbove('BRAK ROPY', v.x, top, '#ff7a64');
+    else if (act && list.length > 1) { R(ctx, Math.round(v.x) - 2, top - 6, 5, 1, '#f0dc8a'); R(ctx, Math.round(v.x) - 1, top - 5, 3, 1, '#f0dc8a'); R(ctx, Math.round(v.x), top - 4, 1, 1, '#f0dc8a'); }
+  });
+}
+
+function serviceVehiclePos(job) {
+  const f = LAYOUT.fields[job.fid];
+  if (job.t < 0 && job.i === 0) return null; // ekipa w drodze
+  const def = CONFIG.SERVICES[job.kind];
+  const a = job.tiles[Math.min(job.i, job.tiles.length - 1)];
+  const bIdx = job.tiles[Math.min(job.i + 1, job.tiles.length - 1)];
+  const p = clamp(job.t / def.daysPerTile, 0, 1);
+  const ax = f.x + (a % f.w) + 0.5, ay = f.y + Math.floor(a / f.w) + 0.5;
+  const bx = f.x + (bIdx % f.w) + 0.5, by = f.y + Math.floor(bIdx / f.w) + 0.5;
+  const dx = bx - ax, dy = by - ay;
+  const dir = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'right' : dx < 0 ? 'left' : 'down') : (dy > 0 ? 'down' : 'up');
+  return { x: (ax + dx * p) * TS, y: (ay + dy * p) * TS, dir };
+}
+function drawServices(time) {
+  GAME_STATE.services.forEach(job => {
+    const pos = serviceVehiclePos(job);
+    if (!pos) return;
+    const set = CONFIG.SERVICES[job.kind].vehicle === 'combine' ? SPRITES.frames.combineSKR : SPRITES.frames.tractorSKR;
+    const top = drawSprite(set[pos.dir][((time * 10) | 0) % 2], pos.x, pos.y, 0);
+    labelAbove('SKR', pos.x, top, '#a8d080');
+    if (Math.random() < 0.3) dust(pos.x, pos.y, job.kind === 'harvest_wheat' ? '#c9b26a' : PAL.soilHi, 1);
+  });
+}
+
+function drawParticles() {
+  RT.particles.forEach(p => { ctx.globalAlpha = clamp(p.life / p.max, 0, 1); R(ctx, p.x, p.y, p.size, p.size, p.col); });
+  ctx.globalAlpha = 1;
+}
+function drawPopups() {
+  RT.popups.forEach(p => { ctx.globalAlpha = clamp(p.t / 0.5, 0, 1); drawText(ctx, p.text, Math.round(p.x - textWidth(p.text) / 2), Math.round(p.y), p.col, PAL.black); });
+  ctx.globalAlpha = 1;
+}
+function drawNight() {
+  const t = GAME_STATE.dayTime;
+  let a = 0;
+  if (t > 0.78) a = (t - 0.78) / 0.22 * 0.5;
+  else if (t < 0.06) a = (0.06 - t) / 0.06 * 0.35;
+  if (a > 0) { ctx.fillStyle = `rgba(12,18,52,${a.toFixed(3)})`; ctx.fillRect(0, 0, cv.width, cv.height); }
+}
+function clockString() {
+  const h = CONFIG.DAY_START_HOUR + GAME_STATE.dayTime * CONFIG.DAY_HOURS;
+  const hh = Math.floor(h), mm = Math.floor((h - hh) * 6) * 10;
+  return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+}
+function drawTopBar(time) {
+  const S = GAME_STATE, v = AV(), C = VEH[S.active];
+  R(ctx, 0, 0, cv.width, 10, 'rgba(18,16,12,0.85)');
+  drawText(ctx, `DZIEŃ ${S.day}`, 4, 3, PAL.cream, null);
+  drawText(ctx, clockString(), 46, 3, PAL.cream, null);
+  R(ctx, 70, 3, 72, 5, PAL.black);
+  R(ctx, 71, 4, Math.round(70 * S.dayTime), 3, S.dayTime > 0.78 ? '#5b6fa8' : '#c99a3a');
+  const sp = CONFIG.TIME_SPEED_LABELS[RT.timeIdx];
+  drawText(ctx, sp, 148, 3, RT.timeIdx === 0 ? '#ff7a64' : RT.timeIdx > 1 ? '#e8d27a' : PAL.cream, null);
+  const fuel = Math.round(v.fuel / C.tankL * 100), cond = Math.floor(v.cond);
+  drawText(ctx, `ROPA ${fuel}%`, 180, 3, fuel < CONFIG.WARN_FUEL_PCT ? '#ff7a64' : PAL.cream, null);
+  drawText(ctx, `STAN ${cond}%`, 228, 3, cond < CONFIG.WARN_COND_PCT ? '#ff7a64' : PAL.cream, null);
+  drawText(ctx, v.load.kg > 0 ? `ŁADUNEK ${Math.round(v.load.kg)} KG` : 'ŁADUNEK 0 KG', 276, 3, PAL.cream, null);
+  if (S.services.length) drawText(ctx, `SKR ${S.services.length}`, 372, 3, '#a8d080', null);
+  const cash = `${Math.round(S.cash)} PLN`;
+  drawText(ctx, cash, cv.width - 4 - textWidth(cash), 3, S.cash < 0 ? '#ff7a64' : '#e8d27a', null);
+  if (RT.timeIdx === 0 && ((time * 2) | 0) % 2 === 0) {
+    const t = 'PAUZA  (P)';
+    R(ctx, cv.width / 2 - 30, 150, 60, 14, 'rgba(18,16,12,0.85)');
+    drawText(ctx, t, Math.round(cv.width / 2 - textWidth(t) / 2), 155, '#e8d27a', null);
+  }
+}
+function drawFade() {
+  if (RT.fade <= 0) return;
+  ctx.globalAlpha = clamp(RT.fade / 0.8, 0, 1);
+  R(ctx, 0, 0, cv.width, cv.height, '#05060c');
+  drawText(ctx, 'ZZZ...', Math.round(cv.width / 2 - textWidth('ZZZ...') / 2), 148, '#8f9ab8', null);
+  drawText(ctx, RT.fadeText, Math.round(cv.width / 2 - textWidth(RT.fadeText) / 2), 160, '#e8d27a', null);
+  ctx.globalAlpha = 1;
+}
+
+function updateCamera(dt) {
+  const v = AV();
+  const tx = clamp(v.x - CONFIG.VIEW_W / 2, 0, MAP_W - CONFIG.VIEW_W);
+  const ty = clamp(v.y - CONFIG.VIEW_H / 2, 0, MAP_H - CONFIG.VIEW_H);
+  if (!RT.camInit) { RT.cam.x = tx; RT.cam.y = ty; RT.camInit = true; return; }
+  const k = Math.min(1, dt * 8);
+  RT.cam.x += (tx - RT.cam.x) * k; RT.cam.y += (ty - RT.cam.y) * k;
+}
+
+function render(time, dt) {
+  updateCamera(dt);
+  const cx = Math.round(RT.cam.x), cy = Math.round(RT.cam.y);
+  ctx.save();
+  ctx.translate(-cx, -cy);
+  ctx.drawImage(bg, 0, 0);
+  drawFields(cx, cy);
+  drawZones(time);
+  drawTileHighlight();
+  drawTargetMarker(time);
+  drawShedContents();
+  drawServices(time);
+  drawVehicles(time);
+  drawParticles();
+  drawPopups();
+  ctx.restore();
+  drawNight();
+  drawTopBar(time);
+  drawFade();
+}
+
+/* ---------- minimapa ---------- */
+const MINI = 3;
+const mini = document.getElementById('minimap');
+mini.width = COLS * MINI; mini.height = ROWS * MINI;
+const mctx = mini.getContext('2d');
+const miniBase = document.createElement('canvas');
+miniBase.width = mini.width; miniBase.height = mini.height;
+function renderMiniBase() {
+  const c = miniBase.getContext('2d');
+  const col = { 0: '#55662c', 1: '#a08a64', 2: '#857a63', 3: '#55662c', 4: '#8b3a2a', 5: '#2a3d1a', 6: '#3b5d78' };
+  for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) R(c, x * MINI, y * MINI, MINI, MINI, col[MAP.tile[y * COLS + x]]);
+}
+function miniTileColor(t, owned) {
+  if (!owned) return '#6b6a3a';
+  switch (t.s) {
+    case ST.FALLOW: return '#8a8243';
+    case ST.PLOWED: return '#5a3d27';
+    case ST.SOWN: return '#6e5038';
+    case ST.GROWING: return t.c === 'wheat' ? '#86a03d' : '#467536';
+    case ST.DUG: return '#b8935a';
+    default: return t.c === 'wheat' ? '#e2bd52' : '#9b9640';
+  }
+}
+function renderMinimap(time) {
+  const S = GAME_STATE;
+  mctx.drawImage(miniBase, 0, 0);
+  LAYOUT.fields.forEach((f, fi) => {
+    const fs = S.fields[fi];
+    for (let j = 0; j < f.h; j++) for (let i = 0; i < f.w; i++)
+      R(mctx, (f.x + i) * MINI, (f.y + j) * MINI, MINI, MINI, miniTileColor(fs.tiles[j * f.w + i], fs.owned));
+  });
+  LAYOUT.buildings.forEach(b => { if (b.zone) R(mctx, b.zone.x * MINI, b.zone.y * MINI, b.zone.w * MINI, b.zone.h * MINI, '#e8d27a'); });
+  S.services.forEach(job => { const p = serviceVehiclePos(job); if (p) R(mctx, p.x / TS * MINI - 2, p.y / TS * MINI - 2, 5, 5, '#a8d080'); });
+  ['tractor', 'combine'].forEach(id => {
+    const v = S.vehicles[id];
+    if (!v.owned) return;
+    const x = v.x / TS * MINI, y = v.y / TS * MINI, act = id === S.active;
+    R(mctx, x - 3, y - 3, 7, 7, act ? '#ffffff' : '#1c1a16');
+    R(mctx, x - 2, y - 2, 5, 5, id === 'tractor' ? '#d6553f' : '#e2b44a');
+  });
+  const vx = RT.cam.x / TS * MINI, vy = RT.cam.y / TS * MINI, vw = CONFIG.VIEW_W / TS * MINI, vh = CONFIG.VIEW_H / TS * MINI;
+  mctx.strokeStyle = '#f0e6c4'; mctx.lineWidth = 1;
+  mctx.strokeRect(Math.round(vx) + 0.5, Math.round(vy) + 0.5, Math.round(vw) - 1, Math.round(vh) - 1);
+}
+
+/* ---------- HUD w panelu HTML ---------- */
+const $ = id => document.getElementById(id);
+const HUD_CACHE = {};
+function setText(id, v) { if (HUD_CACHE[id] !== v) { HUD_CACHE[id] = v; $(id).textContent = v; } }
+function setBar(id, pct) {
+  const key = id + ':w', w = clamp(pct, 0, 100).toFixed(1) + '%';
+  if (HUD_CACHE[key] !== w) { HUD_CACHE[key] = w; $(id).style.width = w; }
+  const wrap = $(id).parentElement, cls = 'bar' + (pct < 20 ? ' low' : pct < 45 ? ' mid' : '');
+  if (wrap.className !== cls) wrap.className = cls;
+}
+function priceText(k) {
+  const S = GAME_STATE, p = S.prices[k], prev = S.prevPrices[k];
+  return `${fmtPrice(p)} ${p > prev ? '▲' : p < prev ? '▼' : '•'}`;
+}
+function updateHUD() {
+  const S = GAME_STATE, vid = S.active, v = AV(), C = VEH[vid];
+  setText('cash', fmtMoney(S.cash));
+  $('cash').classList.toggle('neg', S.cash < 0);
+  const g = clamp(S.cash / CONFIG.GOAL_CASH * 100, 0, 100);
+  setText('goalTxt', Math.floor(g) + '%'); setBar('goalBar', g);
+  setText('vehName', C.name + (S.vehicles.combine.owned ? '  [T – przesiadka]' : ''));
+  const fuelPct = v.fuel / C.tankL * 100;
+  setText('fuelTxt', `${Math.round(fuelPct)}% (${Math.round(v.fuel)} L)`); setBar('fuelBar', fuelPct);
+  setText('condTxt', Math.floor(v.cond) + '%'); setBar('condBar', v.cond);
+  setText('loadLbl', C.capName);
+  setText('loadTxt', capOf(vid) === 0 ? 'w wiacie' : v.load.kg > 0 ? `${fmtKg(v.load.kg)} / ${C.capKg}` : `pusto / ${C.capKg} kg`);
+  const w = workDefFor(vid);
+  setText('implTxt', w ? w.name : 'brak');
+  setText('barnW', fmtKg(S.barn.wheat)); setText('barnP', fmtKg(S.barn.potato));
+  setText('seedsW', S.seeds.wheat + ' por.'); setText('seedsP', S.seeds.potato + ' por.');
+  setText('priceW', priceText('wheat')); setText('priceP', priceText('potato'));
+  setText('priceF', fmtPrice(CONFIG.FUEL_PRICE));
+  setText('svcTxt', S.services.length ? `${S.services.length} w pracy` : 'brak');
+  $('priceW').className = S.prices.wheat >= S.prevPrices.wheat ? 'up' : 'down';
+  $('priceP').className = S.prices.potato >= S.prevPrices.potato ? 'up' : 'down';
+  document.querySelectorAll('[data-speed]').forEach(b => b.classList.toggle('on', +b.dataset.speed === RT.timeIdx));
+  renderContextPanel();
+  renderLog();
+}
+function renderContextPanel() {
+  const c = buildContext();
+  const sig = c.title + '|' + c.desc + '|' + c.opts.map(o => o.label + (o.disabled ? '0' : '1')).join('|');
+  if (sig === RT.ctxSig) return;
+  RT.ctxSig = sig;
+  $('ctxTitle').textContent = c.title;
+  $('ctxDesc').textContent = c.desc;
+  const box = $('ctxOpts');
+  box.innerHTML = '';
+  c.opts.slice(0, 9).forEach((o, i) => {
+    const b = document.createElement('button');
+    b.className = 'btn' + (o.cls ? ' ' + o.cls : '');
+    b.disabled = !!o.disabled;
+    const k = document.createElement('span'); k.className = 'k'; k.textContent = String(i + 1);
+    b.appendChild(k); b.appendChild(document.createTextNode(o.label));
+    b.addEventListener('click', () => { doOption(i); b.blur(); });
+    box.appendChild(b);
+  });
+}
+function renderLog() {
+  if (!RT.logDirty) return;
+  RT.logDirty = false;
+  const el = $('log');
+  el.innerHTML = '';
+  GAME_STATE.log.slice(0, 50).forEach(e => {
+    const div = document.createElement('div');
+    if (e.k !== 'info') div.className = e.k;
+    const d = document.createElement('span'); d.className = 'd'; d.textContent = `[D${e.d}] `;
+    div.appendChild(d); div.appendChild(document.createTextNode(e.t));
+    el.appendChild(div);
+  });
+}
+
+/* =====================================================================
+   WEJŚCIE, SKALOWANIE, PĘTLA GRY
+   ===================================================================== */
+function fitCanvas() {
+  const availW = $('screen').clientWidth - 8;
+  const availH = Math.max(240, window.innerHeight * 0.72);
+  let s = Math.min(availW / cv.width, availH / cv.height);
+  if (s >= 2) s = Math.floor(s);
+  s = Math.max(0.5, s);
+  cv.style.width = Math.floor(cv.width * s) + 'px';
+  cv.style.height = Math.floor(cv.height * s) + 'px';
+}
+window.addEventListener('resize', fitCanvas);
+
+const GAME_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space']);
+window.addEventListener('keydown', e => {
+  if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+  if (GAME_KEYS.has(e.code)) e.preventDefault();
+  RT.keys.add(e.code);
+  if (e.repeat) return;
+  const paused = RT.timeIdx === 0;
+  if (e.code === 'Space' || e.code === 'KeyE') { if (!paused) doAction(); }
+  else if (e.code === 'KeyT') { if (!paused) ACTIONS.switchVehicle(); }
+  else if (e.code === 'KeyN') sleepNight();
+  else if (e.code === 'KeyP') setTimeSpeed(RT.timeIdx === 0 ? (RT.lastSpeed || 1) : (RT.lastSpeed = RT.timeIdx, 0));
+  else if (e.code === 'Equal' || e.code === 'NumpadAdd') setTimeSpeed(Math.max(1, RT.timeIdx + 1));
+  else if (e.code === 'Minus' || e.code === 'NumpadSubtract') setTimeSpeed(Math.max(1, RT.timeIdx - 1));
+  else if (/^(Digit|Numpad)[1-9]$/.test(e.code)) doOption(+e.code.slice(-1) - 1);
+});
+window.addEventListener('keyup', e => RT.keys.delete(e.code));
+window.addEventListener('blur', () => { RT.keys.clear(); RT.touchDir = null; });
+
+function setTargetWorld(wx, wy) {
+  const i = tileIndexAt(wx, wy);
+  if (i < 0) return;
+  const b = MAP.building[i];
+  if (b) {
+    const zb = b.zone ? b : LAYOUT.buildings.find(o => o.id === b.zoneRef);
+    if (zb && zb.zone) RT.target = { x: (zb.zone.x + zb.zone.w / 2) * TS, y: (zb.zone.y + 0.5) * TS };
+    return;
+  }
+  if (MAP.tile[i] === TILE.TREE || MAP.tile[i] === TILE.WATER) return;
+  RT.target = { x: wx, y: wy }; RT.stuckT = 0;
+}
+cv.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  const r = cv.getBoundingClientRect();
+  const wx = (e.clientX - r.left) * cv.width / r.width + Math.round(RT.cam.x);
+  const wy = (e.clientY - r.top) * cv.height / r.height + Math.round(RT.cam.y);
+  const S = GAME_STATE, v = AV();
+  if (Math.hypot(wx - v.x, wy - v.y) < 11) { doAction(); return; }
+  const o = S.vehicles[otherVehicleId()];
+  if (o.owned && Math.hypot(wx - o.x, wy - o.y) < 12 && canSwitchVehicle()) { ACTIONS.switchVehicle(); return; }
+  setTargetWorld(wx, wy);
+});
+mini.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  const r = mini.getBoundingClientRect();
+  setTargetWorld((e.clientX - r.left) / r.width * MAP_W, (e.clientY - r.top) / r.height * MAP_H);
+});
+
+document.querySelectorAll('.dpad button').forEach(btn => {
+  const dir = btn.dataset.dir;
+  const on = e => { e.preventDefault(); RT.touchDir = dir; RT.target = null; };
+  const off = e => { e.preventDefault(); if (RT.touchDir === dir) RT.touchDir = null; };
+  btn.addEventListener('pointerdown', on);
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => btn.addEventListener(ev, off));
+});
+$('tAction').addEventListener('pointerdown', e => { e.preventDefault(); doAction(); });
+$('tSwitch').addEventListener('pointerdown', e => { e.preventDefault(); ACTIONS.switchVehicle(); });
+document.querySelectorAll('[data-speed]').forEach(b => b.addEventListener('click', () => { setTimeSpeed(+b.dataset.speed); b.blur(); }));
+$('bSleep').addEventListener('click', e => { sleepNight(); e.currentTarget.blur(); });
+$('bSave').addEventListener('click', e => { saveGame(false); e.currentTarget.blur(); });
+$('bLoad').addEventListener('click', e => { loadGame(); e.currentTarget.blur(); });
+let newConfirmT = 0;
+$('bNew').addEventListener('click', e => {
+  const btn = e.currentTarget;
+  if (performance.now() < newConfirmT) { newConfirmT = 0; btn.textContent = 'Nowa gra'; newGame(); }
+  else { newConfirmT = performance.now() + 3000; btn.textContent = 'Na pewno?'; setTimeout(() => { if (performance.now() >= newConfirmT) btn.textContent = 'Nowa gra'; }, 3100); }
+  btn.blur();
+});
+
+/* ---------- start ---------- */
+buildVehicleSprites();
+renderBackground();
+renderMiniBase();
+newGame();
+if (hasSave()) logMsg('Znaleziono zapisaną grę — kliknij „Wczytaj”, żeby ją kontynuować.');
+fitCanvas();
+
+let lastT = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - lastT) / 1000);
+  lastT = now;
+  update(dt);
+  render(now / 1000, dt);
+  RT.hudT -= dt; RT.miniT -= dt;
+  if (RT.hudT <= 0) { RT.hudT = 0.1; updateHUD(); }
+  if (RT.miniT <= 0) { RT.miniT = 0.2; renderMinimap(); }
+  requestAnimationFrame(frame);
+}
+updateHUD();
+renderMinimap();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
